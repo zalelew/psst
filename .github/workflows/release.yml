@@ -299,13 +299,18 @@ jobs:
           root = ET.fromstring(xml_text)
           ns = {"sparkle": "http://www.andymatuschak.org/xml-namespaces/sparkle"}
 
-          items = root.findall(".//item")
+          channel = root.find("channel")
+          assert channel is not None, "Missing channel in appcast"
+          items = channel.findall("item")
           assert len(items) == 1, f"Expected 1 item in appcast, got {len(items)}"
           item = items[0]
 
           actual_ver = item.findtext("sparkle:shortVersionString", namespaces=ns)
           actual_build = item.findtext("sparkle:version", namespaces=ns)
-          actual_bid = item.findtext("sparkle:bundleIdentifier", namespaces=ns)
+          actual_bid = (
+              channel.findtext("sparkle:bundleIdentifier", namespaces=ns)
+              or item.findtext("sparkle:bundleIdentifier", namespaces=ns)
+          )
           enc = item.find("enclosure")
           assert enc is not None, "Missing enclosure"
 
@@ -397,8 +402,8 @@ jobs:
           printf '%s\n' "${SPARKLE_EDDSA_PRIVATE_KEY}" | "${SIGN_UPDATE}" --ed-key-file - --verify "${REDL_DIR}/Psst.zip" "${ED_SIG}"
           printf '%s\n' "${SPARKLE_EDDSA_PRIVATE_KEY}" | "${SIGN_UPDATE}" --ed-key-file - --verify "${REDL_DIR}/appcast.xml"
 
-          # 核对 GitHub Release Assets API digest 字段
-          ASSETS_API_JSON="$(gh api "repos/zalelew/psst/releases/tags/${TAG}" 2>/dev/null || gh release view "${TAG}" --repo zalelew/psst --json assets)"
+          # 核对 GitHub Release Assets API digest 字段（草稿态需从 /releases 列表按 tag_name 精确检索）
+          ASSETS_API_JSON="$(gh api "repos/zalelew/psst/releases?per_page=20" --jq ".[] | select(.tag_name == \"${TAG}\")")"
           python3 - "${ASSETS_API_JSON}" "${ZIP_SHA256}" "${APPCAST_SHA256}" <<'PY'
           import json, sys
           data = json.loads(sys.argv[1])
