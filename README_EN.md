@@ -9,126 +9,80 @@
 <h1 align="center">Psst!</h1>
 
 <p align="center">
-  Hide rarely used Mac menu bar icons in a compact frosted tray and bring them back with one click.
+  <strong>Psst! "Shh." Keep your Mac menu bar quiet, without a wall of icons.</strong><br>
+  Let the little cat tuck rarely used menu bar icons out of sight. Click the paw whenever you need them.
 </p>
 
 <p align="center">
   <a href="https://github.com/zalelew/psst/releases/latest/download/Psst.zip"><strong>Download for macOS (Psst.zip)</strong></a> ·
   <a href="https://github.com/zalelew/psst/releases/latest">Latest Release</a> ·
-  <a href="#build-from-source">Build from Source</a> ·
   <a href="./LICENSE">MIT License</a>
 </p>
 
 <p align="center">
-  <sub>macOS 13+ (native container engine on macOS 27+) · Apple Silicon (<code>arm64</code>) · Ad-hoc signed (not notarized) · Local-only</sub>
+  <sub>macOS 13+ (native container hiding on macOS 27+) · Apple Silicon (<code>arm64</code>) · Local-only · Ad-hoc signed (not notarized)</sub>
 </p>
 
 ---
 
-## See It in Action
+## How It Works
 
 <p align="center">
-  <img src="./docs/assets/hero-showcase.png" width="880" alt="Psst! menu bar workflow showing a cluttered macOS menu bar before stowing, a quiet menu bar with only the Psst! paw icon after stowing 6 apps, and the adaptive frosted glass tray expanded right below the menu bar">
+  <img src="./docs/assets/hero-showcase.png" width="880" alt="Psst! menu bar workflow showing a crowded macOS menu bar before stowing, a clean bar with only the paw icon after stowing 6 apps, and the frosted floating tray right below the menu bar">
 </p>
 
-1. **Before**: Everyday utilities crowd the top-right menu bar and compete for space next to the notch.
-2. **Stowed**: Only the apps you explicitly stow disappear behind the fixed-width Psst! paw icon; system items and other running utilities remain untouched.
-3. **One Click to Reveal**: Click Psst! to open an adaptive frosted tray right below the menu bar. Left- and right-click items to open their original menus and popovers, hold `⌘` to reorder or drag items back out, and move away to auto-collapse.
+- **Tuck icons away in seconds.** Right-click the cat paw and open **Quick Stow Apps (No Permission)** to hide running menu bar apps right away. Once you grant interactive access, you can also hold `⌘` and drag any top-bar icon straight onto the paw.
+- **Click the paw whenever you need them.** Left-click Psst! to open a frosted tray anchored right below the menu bar. Left- and right-clicks open each app's real menu or popover without shifting regular app windows around. The tray stays open while you browse submenus and closes on its own when your cursor leaves.
+- **Reorder or restore anytime.** Hold `⌘` inside the tray to drag icons into a new order, or drag one upward to put it back on the top bar. Quit Psst! and macOS restores every hidden icon immediately, even after an unexpected crash.
 
 ---
 
-## Why Psst!
+## Hide the macOS 27.3 Blue “System & App Protection Override” Menu Bar Icon
 
-- **Container-style stowing without breaking native behavior**
-  Instead of shifting third-party app windows across your screen, Psst! opens a compact floating tray anchored below the menu bar and routes native clicks cleanly. A five-layer interaction guard keeps the tray open while you navigate submenus or popovers.
-- **Zero permissions to start, flexible authorization when you want more**
-  Out of the box, right-click Psst! → **Quick Stow Apps** (or click `+` in the empty tray) to hide, restore, and reorder menu bar apps with zero system privacy permissions. When you want `⌘`-drag stowing and direct in-tray clicks, Psst! lets you choose either **per-app menu bar access** (macOS 27.3+) or **full access** with step-by-step guidance right below System Settings.
-- **Selective hiding with instant crash-safe recovery**
-  Psst! collects the full running process tree (including background helpers and system extras) so only apps you explicitly stow are hidden, and automatically preserves macOS **Fast User Switching** while restrictions are active. On macOS 27+, visibility assertions are bound to the process XPC lifecycle—even after `kill -9`, macOS restores every menu bar icon immediately.
+After updating to macOS 27.3, running everyday window managers, clipboard tools, launchers, or input utilities pins a bright **blue “System & App Protection Override” indicator pill** to the menu bar (a dark rounded capsule with a blue stacked-layers cursor icon and an active app counter). Apple offers no switch in System Settings to turn it off, beta Terminal workarounds no longer work in release builds, and turning off Live Activities still leaves behind a static white icon (`AXVisualSupportAgent`).
 
-### Current Scope & Limitations
+<p align="center">
+  <img src="./docs/assets/protection-override-en.png" width="880" alt="Official macOS 27.3 blue System & App Protection Override menu bar indicator pill compared with a clean menu bar when Psst! container hiding is active">
+</p>
 
-- **Manual organization only**: Psst! stows apps you drag in or check in **Quick Stow Apps**; rule-based automatic grouping is not implemented.
-- **Apple Silicon builds**: Official prebuilt releases target `arm64` (Apple Silicon). Intel Macs can build locally from source.
-- **Signing status**: Official releases are **ad-hoc signed** and **not Apple notarized** (no paid Developer ID certificate yet).
-- **macOS 27.3 Control Center policy**: While native visibility restriction is active on macOS 27.3, macOS suppresses Control Center's `FocusModes`, `AirDrop`, and `NowPlaying` status items. `UserSwitcher` (Fast User Switching) is automatically preserved by Psst!.
-- **macOS 13–26 compatibility**: Uses a dynamic menu bar spacer fallback instead of the macOS 27+ native container visibility engine.
+Psst! keeps your top bar calm without system hacks.
+
+- **Zero permissions to start, so Psst! never triggers it.** Quick Stow works out of the box without requesting System & App Protection Override permission. If you later turn on interactive access for `⌘`-drag and in-tray clicks, macOS 27.3+ lets you grant **only the specific menu bar apps you need** instead of full-Mac access.
+- **The blue Live Activity pill disappears while stowing is active.** When other utilities trigger the blue System & App Protection Override pill on macOS 27.3, stowing any menu bar app with Psst! activates native container hiding and suppresses that blue Live Activity pill from the top bar. No Terminal commands, no disabling SIP, and no revoking permissions from the utilities you rely on. Quit Psst! anytime and macOS restores everything right back.
 
 ---
 
-## Install & First Success
+## Download & Install
 
-- **Direct download (latest stable)**: [Download Psst.zip](https://github.com/zalelew/psst/releases/latest/download/Psst.zip) (`arm64` Apple Silicon; do not pick *Source code*)
-- **Release notes & SHA-256 checksums**: [View Latest Release](https://github.com/zalelew/psst/releases/latest)
+Grab the latest stable build directly via [Download Psst.zip](https://github.com/zalelew/psst/releases/latest/download/Psst.zip) (Apple Silicon `arm64` only; avoid *Source code*). Release notes and SHA-256 checksums live on the [Latest Release page](https://github.com/zalelew/psst/releases/latest).
 
-### Prerequisites
+1. Unzip `Psst.zip` and drag **`Psst!.app`** into **`/Applications`**. On macOS 27+, menu bar hiding only works for apps placed inside `/Applications`.
+2. Open **`Psst!.app`**. A small cat paw appears in the menu bar with no Dock icon and no main window.
+3. If macOS warns that the developer cannot be verified, check that `Psst.zip` came from `https://github.com/zalelew/psst/releases` and matches the SHA-256 on the release page. Then follow [Apple's guide for opening an unverified app](https://support.apple.com/en-us/102445) via **System Settings → Privacy & Security → Open Anyway**. Stop right away if macOS flags the file as damaged or a checksum fails. Do not disable Gatekeeper or strip quarantine flags.
+4. Right-click the paw → **Quick Stow Apps (No Permission)** and check any running menu bar app. It vanishes from the top bar right away and shows up when you click the paw.
 
-| Requirement | Details |
-|---|---|
-| Operating system | macOS 13.0+ (macOS 27+ recommended for the native container engine) |
-| Architecture | Apple Silicon (`arm64`) for prebuilt archives |
-| Code signing | Ad-hoc signed, **not** Developer ID signed or notarized |
-| Network / Telemetry | None. Only connects to GitHub Releases when you check for updates |
+### Permissions (All Optional)
 
-### Installing a Release Build
-
-1. Download **`Psst.zip`** directly via the [latest download link](https://github.com/zalelew/psst/releases/latest/download/Psst.zip) (or from the Assets section of the [Latest Release](https://github.com/zalelew/psst/releases/latest); do not download *Source code*).
-2. Unzip `Psst.zip` and move **`Psst!.app`** into **`/Applications`**.
-   - On macOS 27+, `MenuBarAgent` tracks menu bar policies by bundle identifier only for apps located inside `/Applications`.
-3. Launch **`Psst!.app`**. A small paw icon appears in the menu bar (no Dock icon or main window is created).
-4. **If macOS warns that the developer cannot be verified**:
-   - First verify that you downloaded `Psst.zip` from `https://github.com/zalelew/psst/releases` and check its SHA-256 against the release notes.
-   - Follow [Apple's guidance for opening an unverified app](https://support.apple.com/en-us/102445): after attempting to open it, go to **System Settings → Privacy & Security** and click **Open Anyway**.
-   - Stop immediately if macOS reports the app as damaged, malicious, or if checksum verification fails. Do not disable Gatekeeper or strip quarantine attributes.
-5. **First stowing test**: Right-click the Psst! paw icon → **Quick Stow Apps (No Permission)** → check any running menu bar app. It hides immediately from the top bar and appears when you click the Psst! icon.
-
-### Permissions & Privacy
-
-| Permission | Purpose | If Denied / Skipped |
+| Permission | What It Unlocks | If You Skip It |
 |---|---|---|
-| **None (default)** | Quick-stow/restore running apps from the menu, open tray, `⌘` reorder, drag out to restore, persist order across restarts. | Everything above works immediately. |
-| **Accessibility / System & App Protection Override** | Enables `⌘`-dragging external menu bar icons onto Psst! and forwarding native left/right clicks from inside the tray. On macOS 27.3+, you may choose either **only specific menu bar apps** or **full access**. | Clicking a stowed item temporarily reveals that single icon on the top bar so you can click it directly. |
-| **Screen Recording (optional)** | Captures crisp monochrome menu bar glyphs (including live status text) for display inside the tray. | Psst! cleanly displays each app's standard application icon instead. |
+| **None (default)** | Quick-stow and restore apps from the menu or empty tray `+`, open the tray, `⌘` reorder, drag out to restore, keep order across restarts. | Everything here works right away. |
+| **Accessibility / System & App Protection Override** | `⌘`-dragging external top-bar icons onto Psst! and native left/right clicks inside the tray. On macOS 27.3+, choose either **only specific menu bar apps** or **full access** using the floating guide below System Settings. | Clicking a stowed item briefly reveals that single icon on the top bar so you can click it, then tucks it back. |
+| **Screen Recording (optional)** | Captures each app's monochrome menu bar icon and live status text for display inside the tray. | Psst! shows the app's regular application icon instead. |
 
-> **Updating ad-hoc builds**: Because prebuilt releases are ad-hoc signed, each update changes the binary hash. macOS may require toggling Psst! off and back on in **System Settings → Privacy & Security → Accessibility / System & App Protection Override** after updating.
+> Prebuilt downloads are ad-hoc signed without a paid Apple Developer ID certificate or notarization. After updating to a new version, if `⌘`-drag stops responding, toggle Psst! off and back on under **System Settings → Privacy & Security → Accessibility (or System & App Protection Override)**.
 
-### In-App Updates & Uninstalling
+### Updates, Uninstall & Scope
 
-- **Signed in-app updates**: Right-click Psst! → **Check for Updates…** or toggle **Automatically Check for Updates**. Updates use Sparkle 2 with EdDSA archive verification (`SUVerifyUpdateBeforeExtraction`), signed appcast feeds (`SURequireSignedFeed`), and bundle identifier binding (`SURequireFeedBundleIdentifier`). Note that EdDSA signatures verify subsequent updates from this project; they do not replace Apple Developer ID notarization for first-time downloads.
-- **Uninstall**: Right-click Psst! → **Quit Psst!** (all hidden icons restore immediately), drag `/Applications/Psst!.app` to the Trash, and optionally clear saved preferences:
-  ```bash
-  defaults delete com.psst.menubar
-  ```
+- **In-app updates.** Right-click Psst! and pick **Check for Updates…** or enable **Automatically Check for Updates**. Updates run through Sparkle 2 and verify EdDSA signatures and the signed release feed before installing. Note that EdDSA signatures verify future updates from this project; they do not replace Apple Developer ID notarization for first-time downloads.
+- **Uninstall cleanly.** Right-click Psst! → **Quit Psst!** so every hidden icon returns right away, then move `/Applications/Psst!.app` to the Trash. To clear saved preferences too, run `defaults delete com.psst.menubar`.
+- **Current scope.** Organization is manual (drag or check), without rule-based auto-grouping. Prebuilt archives target Apple Silicon (`arm64`); Intel Macs can build from source below. While native container hiding is active on macOS 27.3, macOS also hides Control Center Live Activities, Focus Modes, AirDrop, and Now Playing items; **Fast User Switching** is preserved automatically by Psst!. On macOS 13 through 26, Psst! falls back to a classic menu bar spacer.
 
 ---
 
-## Everyday Usage
+<details>
+<summary><strong>Build from Source & Developers (Intel Macs or Custom Builds)</strong></summary>
 
-### Stow Icons Without Opening the Tray
-- **With authorization**: Hold **`⌘ (Command)`** and drag any third-party menu bar icon onto the Psst! paw icon. Psst! scales smoothly to `1.10×` without shifting neighboring icons; release to stow. Drag away to cancel.
-- **Zero-permission**: Right-click Psst! → **Quick Stow Apps**, or click **`+`** in an empty tray and toggle any app.
-
-### Open, Reorder & Restore From the Adaptive Tray
-- **Reveal**: Left-click the Psst! paw icon (it mirrors left when expanded). The frosted tray auto-sizes to fit icons, avoids screen edges and notches, supports multiple displays, and scrolls horizontally when overflowing.
-- **Interact**: Left- or right-click any stowed icon to trigger its native menu or popover. Regular app windows always open in their normal desktop position.
-- **Reorder**: Hold **`⌘`** and drag icons horizontally inside the tray; neighbors smoothly make room and the new order persists across restarts.
-- **Restore to top bar**: Hold **`⌘`** and drag an icon upward back to the menu bar (or outside the tray edge).
-
-### Minimal Context Menu & About Window
-Right-click (or `Control`-click) the Psst! icon to access:
-- Authorization status & dual-path setup guide
-- **Quick Stow Apps** submenu
-- **Auto-Collapse** toggle & delay presets (`300ms`, `500ms` default, `1s`, `2s`, `3s`)
-- **Launch at Login** (native `SMAppService.mainApp`)
-- **Check for Updates…** & **Automatically Check for Updates**
-- **About Psst!…** (version, build, copyright, GitHub link, and offline `LICENSE` & `NOTICE` viewer)
-- **Quit Psst!**
-
----
-
-## Build from Source
-
-Requires macOS 13+ with Xcode or Xcode Command Line Tools (`swift`, `iconutil`, `codesign`, `rsync`). Commands below apply to `main` and release tags `v*`.
+Requires macOS 13+ with Xcode or Xcode Command Line Tools (`swift`, `iconutil`, `codesign`, `rsync`). Works on `main` and release tags `v*`.
 
 ```bash
 git clone https://github.com/zalelew/psst.git
@@ -137,33 +91,22 @@ cd psst
 # Run all 19 unit test suites
 ./scripts/run_tests.sh
 
-# Build a Release bundle into ./build/Psst!.app
+# Build a Release bundle with Sparkle and notices into ./build/Psst!.app
 ./scripts/build_app.sh
 ```
 
-### Key Entry Points
+Core logic lives under `Sources/PsstCore/` (visibility engine, drag tracker, floating tray, dual-path permission guide, About window, and Sparkle updater), with version numbers and public keys centralized in `version.env`.
 
-| Path | Responsibility |
-|---|---|
-| `Sources/Psst/main.swift` | `.accessory` app entry point and kernel single-instance lock |
-| `Sources/PsstCore/Controller/PsstCoordinator.swift` | Main coordinator wiring tray, engine, drag tracker, menu, updater, and About window |
-| `Sources/PsstCore/Engine/MacOS27VisibilityEngine.swift` | macOS 27+ selective visibility engine, process allowlist, and single-item reveal |
-| `Sources/PsstCore/Engine/PermissionManager.swift` | Accessibility / protection override tier detection and dual-path floating guide |
-| `Sources/PsstCore/UI/AdaptiveTrayPanel.swift` | Adaptive frosted tray geometry, `⌘` reorder, drag-out, and overflow scrolling |
-| `Sources/PsstCore/UI/AboutWindowController.swift` | About window and offline `LICENSE` / `NOTICE` viewer |
-| `Sources/PsstCore/Update/UpdateManager.swift` | Sparkle 2 signed update integration and version/build validation |
-| `version.env` | Single source of truth for version, build number, Sparkle feed URL, and public EdDSA key |
+If you fork and ship your own builds with automatic updates enabled, replace `PSST_BUNDLE_ID`, `PSST_FEED_URL`, and `PSST_PUBLIC_ED_KEY` in `version.env` with your own app identity and EdDSA key pair so your users do not update back to upstream releases. See [CONTRIBUTING.md](./CONTRIBUTING.md) for pull requests and [SECURITY.md](./SECURITY.md) for private security reports.
 
-> **Derivative distributions**: If you fork and distribute your own builds with automatic updates enabled, replace `PSST_BUNDLE_ID`, `PSST_FEED_URL`, and `PSST_PUBLIC_ED_KEY` in `version.env` with your own identity and EdDSA key pair so your builds do not update back to upstream releases.
-
-See [CONTRIBUTING.md](./CONTRIBUTING.md) for pull request guidelines and [SECURITY.md](./SECURITY.md) for private security reporting.
+</details>
 
 ---
 
-## License, Attribution & Feedback
+## License & Feedback
 
-Psst! is released under the [MIT License](./LICENSE). Bundled third-party notices (including Sparkle) are documented in [NOTICE](./NOTICE) and embedded inside `Psst!.app/Contents/Resources/`.
+Psst! is open source under the [MIT License](./LICENSE). Third-party notices (including Sparkle) live in [NOTICE](./NOTICE) and inside the app bundle under **About Psst! → Licenses & Notices**.
 
 > Include the original copyright and permission notices in all copies or substantial portions of the software. Bundling the full MIT license is a simple way to do this. A link back to the original repository is appreciated.
 
-**Feedback**: If a stowed menu bar app does not respond to clicks as expected, please [open an issue](https://github.com/zalelew/psst/issues/new/choose) with your macOS version, Psst! version/build, the affected app name, and reproduction steps.
+If a stowed menu bar app does not respond to clicks as expected, please [open an issue](https://github.com/zalelew/psst/issues/new/choose) with your macOS version, Psst! version and build, and the app name.
