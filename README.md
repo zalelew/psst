@@ -1,168 +1,167 @@
 <p align="center">
-  <strong>English</strong> · <a href="./README_CN.md">简体中文</a>
+  <strong>简体中文</strong> · <a href="./README_EN.md">English</a>
 </p>
 
 <p align="center">
-  <img src="./Resources/PsstV2Assets/Assets.xcassets/AppIcon.appiconset/AppIcon-128@2x.png" width="96" height="96" alt="Psst! app icon">
+  <img src="./Resources/PsstV2Assets/Assets.xcassets/AppIcon.appiconset/AppIcon-128@2x.png" width="96" height="96" alt="Psst! 应用图标">
 </p>
 
 <h1 align="center">Psst!</h1>
 
 <p align="center">
-  Hide rarely used Mac menu bar icons in a compact frosted tray and bring them back with one click.
+  把 Mac 菜单栏里不常用的图标收进轻量毛玻璃收纳框，需要时点一下即可展开。
 </p>
 
 <p align="center">
-  <a href="https://github.com/zalelew/psst/releases"><strong>View Releases</strong></a> ·
-  <a href="#build-from-source">Build from Source</a> ·
-  <a href="#permissions--privacy">Permissions</a> ·
-  <a href="./LICENSE">MIT License</a>
+  <a href="https://github.com/zalelew/psst/releases"><strong>查看发布版本</strong></a> ·
+  <a href="#本地构建与二次开发">从源码构建</a> ·
+  <a href="#权限与隐私说明">权限说明</a> ·
+  <a href="./LICENSE">MIT 协议</a>
 </p>
 
 <p align="center">
-  <sub>macOS 13+ (native container engine on macOS 27+) · Apple Silicon (<code>arm64</code>) · Ad-hoc signed (not notarized) · Local-only</sub>
+  <sub>支持 macOS 13+（macOS 27+ 启用原生容器隐藏引擎） · Apple Silicon (<code>arm64</code>) · ad-hoc 签名（未公证） · 纯本地运行</sub>
 </p>
 
 ---
 
-## See It in Action
+## 效果演示
 
 <p align="center">
-  <img src="./docs/assets/hero-showcase.png" width="880" alt="Psst! menu bar workflow showing a cluttered macOS menu bar before stowing, a quiet menu bar with only the Psst! paw icon after stowing 6 apps, and the adaptive frosted glass tray expanded right below the menu bar">
+  <img src="./docs/assets/hero-showcase-cn.png" width="880" alt="Psst! 菜单栏三步效果对比：收纳前拥挤的菜单栏、收纳 6 个图标后只留猫爪的清爽菜单栏，以及点击展开紧贴菜单栏下方的自适应毛玻璃独立收纳框">
 </p>
 
-1. **Before**: Everyday utilities crowd the top-right menu bar and compete for space next to the notch.
-2. **Stowed**: Only the apps you explicitly stow disappear behind the fixed-width Psst! paw icon; system items and other running utilities remain untouched.
-3. **One Click to Reveal**: Click Psst! to open an adaptive frosted tray right below the menu bar. Left- and right-click items to open their original menus and popovers, hold `⌘` to reorder or drag items back out, and move away to auto-collapse.
+1. **收纳前**：各类常驻工具占满顶部右侧菜单栏，容易与刘海区冲突。
+2. **拖入收纳后**：只有你主动收纳的图标隐匿进固定宽度的猫爪图标后，其余系统项与常驻工具原样保留。
+3. **一点展开收纳框**：左键点击 Psst! 图标，紧贴菜单栏正下方展开自适应毛玻璃独立收纳框；左/右键照常唤出原软件菜单与弹窗，按住 `⌘` 可调整顺序或拖回常驻栏，移开鼠标后自动收起。
 
 ---
 
-## Why Psst!
+## 为什么选择 Psst!
 
-- **Container-style stowing without breaking native behavior**
-  Instead of shifting third-party app windows across your screen, Psst! opens a compact floating tray anchored below the menu bar and routes native clicks cleanly. A five-layer interaction guard keeps the tray open while you navigate submenus or popovers.
-- **Zero permissions to start, flexible authorization when you want more**
-  Out of the box, right-click Psst! → **Quick Stow Apps** (or click `+` in the empty tray) to hide, restore, and reorder menu bar apps with zero system privacy permissions. When you want `⌘`-drag stowing and direct in-tray clicks, Psst! lets you choose either **per-app menu bar access** (macOS 27.3+) or **full access** with step-by-step guidance right below System Settings.
-- **Selective hiding with instant crash-safe recovery**
-  Psst! collects the full running process tree (including background helpers and system extras) so only apps you explicitly stow are hidden, and automatically preserves macOS **Fast User Switching** while restrictions are active. On macOS 27+, visibility assertions are bound to the process XPC lifecycle—even after `kill -9`, macOS restores every menu bar icon immediately.
+- **容器式收纳，不破坏原软件原生体验**
+  点击展开独立毛玻璃收纳框，左/右键交互还原各软件原本的菜单与自定义弹窗，**绝不强行篡改或搬移微信等第三方应用的主窗口位置**。内置五重防误折叠守卫，操作下拉菜单、二级菜单或弹窗时不会提前收起。
+- **零权限即可起用，授权方式按需二选一**
+  安装打开后无需授予任何隐私权限，右键 **「快速收纳应用（免授权）」** 或点击空收纳框 **`+`** 即可勾选隐藏、恢复与排序。需要开启按住 `⌘` 直接拖入与收纳框原位点击时，在 macOS 27.3+ 可自由选择 **仅添加菜单栏上需要使用的软件**，或开启 **完全访问权限**，系统设置正下方提供清晰悬浮指引。
+- **只藏你收进去的图标，异常退出毫秒级复原**
+  自动采集全机运行进程（含后台 Helper 与系统附加宿主）构建白名单，防止未收纳工具被误藏，并在限制生效期间自动保活系统 **快速用户切换** 菜单。macOS 27+ 隐藏限制与进程 XPC 生命周期绑定，即使进程被 `kill -9` 强杀，系统也会立即恢复全部图标。
 
-### Current Scope & Limitations
+### 当前能力边界与已知限制
 
-- **Manual organization only**: Psst! stows apps you drag in or check in **Quick Stow Apps**; rule-based automatic grouping is not implemented.
-- **Apple Silicon builds**: Official prebuilt releases target `arm64` (Apple Silicon). Intel Macs can build locally from source.
-- **Signing status**: Official releases are **ad-hoc signed** and **not Apple notarized** (no paid Developer ID certificate yet).
-- **macOS 27.3 Control Center policy**: While native visibility restriction is active on macOS 27.3, macOS suppresses Control Center's `FocusModes`, `AirDrop`, and `NowPlaying` status items. `UserSwitcher` (Fast User Switching) is automatically preserved by Psst!.
-- **macOS 13–26 compatibility**: Uses a dynamic menu bar spacer fallback instead of the macOS 27+ native container visibility engine.
+- **仅支持手动收纳**：支持 `⌘` 拖入和菜单勾选收纳，暂不支持按规则自动分组或条件隐藏。
+- **架构范围**：官方预编译发布包目前为 **Apple Silicon (`arm64`)** 单架构；Intel Mac 可按下方步骤从源码本地构建。
+- **签名与公证状态**：当前发布包采用 **ad-hoc 签名**，无付费 Apple Developer ID 签名，未经过苹果公证。
+- **macOS 27.3 控制中心策略边界**：在 macOS 27.3 原生可见性限制激活期间，系统考核策略会同步屏蔽控制中心的「专注模式」「隔空投送」「正在播放」模块；「快速用户切换」已由 Psst! 自动原生保活。
+- **macOS 13–26 兼容模式**：在 macOS 13–26 上自动回退为传统动态宽度分隔项引擎。
 
 ---
 
-## Install & First Success
+## 安装与第一次成功使用
 
-> Prebuilt release packages are published on the [GitHub Releases](https://github.com/zalelew/psst/releases) page once the first release completes verification. Until then, you can [build directly from source](#build-from-source).
+> 首个正式版本发布并完成验收后，预编译安装包会提供在 [GitHub Releases](https://github.com/zalelew/psst/releases) 页面；你也可以随时直接 [从源码本地构建](#本地构建与二次开发)。
 
-### Prerequisites
+### 运行前提
 
-| Requirement | Details |
+| 项目 | 说明 |
 |---|---|
-| Operating system | macOS 13.0+ (macOS 27+ recommended for the native container engine) |
-| Architecture | Apple Silicon (`arm64`) for prebuilt archives |
-| Code signing | Ad-hoc signed, **not** Developer ID signed or notarized |
-| Network / Telemetry | None. Only connects to GitHub Releases when you check for updates |
+| 系统版本 | macOS 13.0 及以上（macOS 27+ 启用原生容器隐藏引擎） |
+| 芯片架构 | 预编译包为 Apple Silicon (`arm64`) |
+| 签名状态 | ad-hoc 签名，**无 Developer ID 签名、未公证** |
+| 联网范围 | 无统计、无遥测；仅在你检查更新时访问公开的 GitHub Releases 清单 |
 
-### Installing a Release Build
+### 安装步骤
 
-1. Open [GitHub Releases](https://github.com/zalelew/psst/releases) and download **`Psst.zip`** from the Assets section (do not download *Source code*).
-2. Unzip `Psst.zip` and move **`Psst!.app`** into **`/Applications`**.
-   - On macOS 27+, `MenuBarAgent` tracks menu bar policies by bundle identifier only for apps located inside `/Applications`.
-3. Launch **`Psst!.app`**. A small paw icon appears in the menu bar (no Dock icon or main window is created).
-4. **If macOS warns that the developer cannot be verified**:
-   - First verify that you downloaded `Psst.zip` from `https://github.com/zalelew/psst/releases` and check its SHA-256 against the release notes.
-   - Follow [Apple's guidance for opening an unverified app](https://support.apple.com/en-us/102445): after attempting to open it, go to **System Settings → Privacy & Security** and click **Open Anyway**.
-   - Stop immediately if macOS reports the app as damaged, malicious, or if checksum verification fails. Do not disable Gatekeeper or strip quarantine attributes.
-5. **First stowing test**: Right-click the Psst! paw icon → **Quick Stow Apps (No Permission)** → check any running menu bar app. It hides immediately from the top bar and appears when you click the Psst! icon.
+1. 打开 [GitHub Releases](https://github.com/zalelew/psst/releases)，在 Assets 区域下载 **`Psst.zip`**（请勿误选 *Source code*）。
+2. 解压 `Psst.zip`，将 **`Psst!.app`** 拖入 **`/Applications`（应用程序）** 文件夹。
+   - **必看**：在 macOS 27+ 系统中，`MenuBarAgent` 仅对位于 `/Applications` 内的应用按 Bundle ID 维护菜单栏可见性白名单。
+3. 打开 **`Psst!.app`**。菜单栏会出现一只小猫爪图标（纯菜单栏常驻，不显示 Dock 图标，不弹出主窗口）。
+4. **若系统提示“无法验证开发者”**：
+   - 请先确认文件来自 `https://github.com/zalelew/psst/releases`，并对照该版本发布说明核验 `Psst.zip` 的 SHA-256 摘要。
+   - 确认来源与文件无误且决定继续时，请按 [Apple 官方安全打开指引](https://support.apple.com/en-us/102445)：尝试打开后，前往 **系统设置 → 隐私与安全性 → 仍要打开**。
+   - 若系统提示应用已损坏、含恶意软件或校验失败，请立即停止安装。请勿关闭 Gatekeeper 或批量清除隔离属性。
+5. **第一次成功验证**：右键点击菜单栏猫爪图标 → **快速收纳应用（免授权）** → 勾选任意运行中的菜单栏软件，该图标会立刻从顶部消失，左键点击猫爪即可在毛玻璃收纳框中看到它。
 
-### Permissions & Privacy
+### 权限与隐私说明
 
-| Permission | Purpose | If Denied / Skipped |
+| 权限项 | 用途 | 拒绝或暂不授权的影响 |
 |---|---|---|
-| **None (default)** | Quick-stow/restore running apps from the menu, open tray, `⌘` reorder, drag out to restore, persist order across restarts. | Everything above works immediately. |
-| **Accessibility / System & App Protection Override** | Enables `⌘`-dragging external menu bar icons onto Psst! and forwarding native left/right clicks from inside the tray. On macOS 27.3+, you may choose either **only specific menu bar apps** or **full access**. | Clicking a stowed item temporarily reveals that single icon on the top bar so you can click it directly. |
-| **Screen Recording (optional)** | Captures crisp monochrome menu bar glyphs (including live status text) for display inside the tray. | Psst! cleanly displays each app's standard application icon instead. |
+| **免授权（默认）** | 通过右键菜单或空框 `+` 勾选收纳/恢复应用、展开收纳框、内部 `⌘` 排序、拖出恢复与重启记忆。 | 以上功能 100% 正常可用。 |
+| **辅助功能 / 系统与 App 保护覆盖** | 解锁按住 `⌘` 直接拖入外部菜单栏图标与收纳框内原位左/右键点击。在 macOS 27.3+ 可自由选择 **方式一（仅添加菜单栏需要使用的软件）** 或 **方式二（完全访问权限）**。 | 点击收纳框图标时会临时将该单个图标展露在顶部菜单栏供直接操作，不阻塞使用。 |
+| **屏幕录制（可选）** | 采集软件在菜单栏上的原版单色图腾（含动态文字状态）展示于收纳框。 | 自动改用各软件清晰的应用图标展示，不影响任何收纳和交互。 |
 
-> **Updating ad-hoc builds**: Because prebuilt releases are ad-hoc signed, each update changes the binary hash. macOS may require toggling Psst! off and back on in **System Settings → Privacy & Security → Accessibility / System & App Protection Override** after updating.
+> **升级后重授提示**：因发布包采用 ad-hoc 签名，版本更新后二进制哈希会变化；升级完成如遇 `⌘` 拖入失效，请在 **系统设置 → 隐私与安全性 → 辅助功能（或系统与App保护覆盖）** 中重新开关一次 Psst!。
 
-### In-App Updates & Uninstalling
+### 应用内更新与彻底卸载
 
-- **Signed in-app updates**: Right-click Psst! → **Check for Updates…** or toggle **Automatically Check for Updates**. Updates use Sparkle 2 with EdDSA archive verification (`SUVerifyUpdateBeforeExtraction`), signed appcast feeds (`SURequireSignedFeed`), and bundle identifier binding (`SURequireFeedBundleIdentifier`). Note that EdDSA signatures verify subsequent updates from this project; they do not replace Apple Developer ID notarization for first-time downloads.
-- **Uninstall**: Right-click Psst! → **Quit Psst!** (all hidden icons restore immediately), drag `/Applications/Psst!.app` to the Trash, and optionally clear saved preferences:
+- **应用内签名更新**：右键 Psst! → **检查更新…**，或勾选 **自动检查更新**。更新器基于 Sparkle 2，启用了包解压前 EdDSA 验签（`SUVerifyUpdateBeforeExtraction`）、签名更新清单（`SURequireSignedFeed`）与 Bundle ID 强校验（`SURequireFeedBundleIdentifier`）。注意：独立 EdDSA 签名用于保护后续更新包的完整性与来源，不能替代首次下载时的 Apple Developer ID 开发者身份认证。
+- **彻底卸载**：右键 Psst! → **退出 Psst!**（全部已隐藏图标立即恢复）→ 将 `/Applications/Psst!.app` 移入废纸篓；如需清除本地配置，可执行：
   ```bash
   defaults delete com.psst.menubar
   ```
 
 ---
 
-## Everyday Usage
+## 核心功能与日常操作
 
-### Stow Icons Without Opening the Tray
-- **With authorization**: Hold **`⌘ (Command)`** and drag any third-party menu bar icon onto the Psst! paw icon. Psst! scales smoothly to `1.10×` without shifting neighboring icons; release to stow. Drag away to cancel.
-- **Zero-permission**: Right-click Psst! → **Quick Stow Apps**, or click **`+`** in an empty tray and toggle any app.
+### 不展开收纳框，拖入即收纳
+- **已开启交互授权**：按住 **`Command (⌘)`** 将顶部任意第三方图标拖到 Psst! 猫爪接收区，图标平滑放大至 `1.10×` 且不引起周围图标抖动；松手即收纳并触发回弹，拖离接收区则取消。
+- **零权限快速收纳**：右键 Psst! → **快速收纳应用（免授权）**，或点击空收纳框右侧 **`+`** 直接勾选。
 
-### Open, Reorder & Restore From the Adaptive Tray
-- **Reveal**: Left-click the Psst! paw icon (it mirrors left when expanded). The frosted tray auto-sizes to fit icons, avoids screen edges and notches, supports multiple displays, and scrolls horizontally when overflowing.
-- **Interact**: Left- or right-click any stowed icon to trigger its native menu or popover. Regular app windows always open in their normal desktop position.
-- **Reorder**: Hold **`⌘`** and drag icons horizontally inside the tray; neighbors smoothly make room and the new order persists across restarts.
-- **Restore to top bar**: Hold **`⌘`** and drag an icon upward back to the menu bar (or outside the tray edge).
+### 自适应独立收纳框与原生交互
+- **展开与自适应**：左键点击猫爪（展开态精确水平镜像朝左），紧贴菜单栏正下方展开毛玻璃收纳框；宽度随图标数量与真实宽度平滑伸缩，自动避让屏幕边缘和刘海，支持多显示器及超宽横向滚动。
+- **原生点击**：左键/右键点击图标保留原软件菜单与弹窗，绝不移动常规主窗口位置。
+- **内部排序与拖出恢复**：在展开的收纳框内按住 **`⌘`** 横向拖动可实时让位排序并自动记忆；向上拖回顶部菜单栏（或拖出收纳框边缘）即恢复常驻显示。
 
-### Minimal Context Menu & About Window
-Right-click (or `Control`-click) the Psst! icon to access:
-- Authorization status & dual-path setup guide
-- **Quick Stow Apps** submenu
-- **Auto-Collapse** toggle & delay presets (`300ms`, `500ms` default, `1s`, `2s`, `3s`)
-- **Launch at Login** (native `SMAppService.mainApp`)
-- **Check for Updates…** & **Automatically Check for Updates**
-- **About Psst!…** (version, build, copyright, GitHub link, and offline `LICENSE` & `NOTICE` viewer)
-- **Quit Psst!**
+### 右键极简菜单与「关于 Psst!」
+右键（或 `Control` + 左键）点击 Psst! 图标：
+- 权限状态摘要与双路径授权引导
+- **快速收纳应用（免授权）** 子菜单
+- **自动折叠**开关与延迟预设（`300ms` / `500ms（默认）` / `1s` / `2s` / `3s`）
+- **开机自启动**（基于 macOS 原生 `SMAppService.mainApp`）
+- **检查更新…** 与 **自动检查更新** 开关
+- **关于 Psst!…**（查看应用图标、版本与构建号、开发者 `Zale`、版权声明、GitHub 项目主页入口，以及离线内置的完整 `LICENSE` 与 `NOTICE`）
+- **退出 Psst!**
 
 ---
 
-## Build from Source
+## 本地构建与二次开发
 
-Requires macOS 13+ with Xcode or Xcode Command Line Tools (`swift`, `iconutil`, `codesign`, `rsync`). Commands below apply to `main` and release tags `v*`.
+需 macOS 13+ 与 Xcode 或 Xcode Command Line Tools（`swift`、`iconutil`、`codesign`、`rsync`）。以下命令适用于 `main` 分支及 `v*` 发布标签：
 
 ```bash
 git clone https://github.com/zalelew/psst.git
 cd psst
 
-# Run all 19 unit test suites
+# 运行全部 19 套单元测试
 ./scripts/run_tests.sh
 
-# Build a Release bundle into ./build/Psst!.app
+# Release 编译、嵌入 Sparkle 与许可文件并签名输出 ./build/Psst!.app
 ./scripts/build_app.sh
 ```
 
-### Key Entry Points
+### 核心代码入口
 
-| Path | Responsibility |
+| 路径 | 职责说明 |
 |---|---|
-| `Sources/Psst/main.swift` | `.accessory` app entry point and kernel single-instance lock |
-| `Sources/PsstCore/Controller/PsstCoordinator.swift` | Main coordinator wiring tray, engine, drag tracker, menu, updater, and About window |
-| `Sources/PsstCore/Engine/MacOS27VisibilityEngine.swift` | macOS 27+ selective visibility engine, process allowlist, and single-item reveal |
-| `Sources/PsstCore/Engine/PermissionManager.swift` | Accessibility / protection override tier detection and dual-path floating guide |
-| `Sources/PsstCore/UI/AdaptiveTrayPanel.swift` | Adaptive frosted tray geometry, `⌘` reorder, drag-out, and overflow scrolling |
-| `Sources/PsstCore/UI/AboutWindowController.swift` | About window and offline `LICENSE` / `NOTICE` viewer |
-| `Sources/PsstCore/Update/UpdateManager.swift` | Sparkle 2 signed update integration and version/build validation |
-| `version.env` | Single source of truth for version, build number, Sparkle feed URL, and public EdDSA key |
+| `Sources/Psst/main.swift` | `.accessory` 纯菜单栏应用入口与内核级单实例锁 |
+| `Sources/PsstCore/Controller/PsstCoordinator.swift` | 总协调器，编排隐藏引擎、收纳框、拖拽、菜单、更新器与关于窗口 |
+| `Sources/PsstCore/Engine/MacOS27VisibilityEngine.swift` | macOS 27+ 精准隐藏引擎、全机进程防误藏白名单与单应用临时放行 |
+| `Sources/PsstCore/Engine/PermissionManager.swift` | 辅助功能 / 保护覆盖三档检测与双路径悬浮引导面板 |
+| `Sources/PsstCore/UI/AdaptiveTrayPanel.swift` | 自适应毛玻璃独立收纳框、边缘/刘海钳位、内部 `⌘` 排序与拖出恢复 |
+| `Sources/PsstCore/UI/AboutWindowController.swift` | 「关于 Psst!」弹窗与离线 `LICENSE` / `NOTICE` 查阅器 |
+| `Sources/PsstCore/Update/UpdateManager.swift` | Sparkle 2 签清单自动更新与语义化版本/构建号防回退校验 |
+| `version.env` | 版本号、构建号、Sparkle 清单地址与 EdDSA 公钥单一事实源 |
 
-> **Derivative distributions**: If you fork and distribute your own builds with automatic updates enabled, replace `PSST_BUNDLE_ID`, `PSST_FEED_URL`, and `PSST_PUBLIC_ED_KEY` in `version.env` with your own identity and EdDSA key pair so your builds do not update back to upstream releases.
+> **衍生发行版提醒**：如果你基于本仓库二次分发并开启自动更新，请务必修改 `version.env` 中的 `PSST_BUNDLE_ID`、`PSST_FEED_URL` 与 `PSST_PUBLIC_ED_KEY`，使用你自己的应用身份与 EdDSA 密钥对，避免用户被更新回上游版本。
 
-See [CONTRIBUTING.md](./CONTRIBUTING.md) for pull request guidelines and [SECURITY.md](./SECURITY.md) for private security reporting.
+贡献方式见 [CONTRIBUTING.md](./CONTRIBUTING.md)，安全漏洞请按 [SECURITY.md](./SECURITY.md) 走私下报告渠道。
 
 ---
 
-## License, Attribution & Feedback
+## 许可、来源与反馈
 
-Psst! is released under the [MIT License](./LICENSE). Bundled third-party notices (including Sparkle) are documented in [NOTICE](./NOTICE) and embedded inside `Psst!.app/Contents/Resources/`.
+Psst! 基于 [MIT License](./LICENSE) 开源；包含 Sparkle 在内的第三方组件版权与许可声明见 [NOTICE](./NOTICE)，并已随应用打包至 `Psst!.app/Contents/Resources/`，可在 **关于 Psst! → 许可与声明** 中离线查阅。
 
-> Include the original copyright and permission notices in all copies or substantial portions of the software. Bundling the full MIT license is a simple way to do this. A link back to the original repository is appreciated.
+> 复制或分发本软件的副本或实质性部分时，请保留原版权声明和许可声明。建议随附完整 MIT 文本。也欢迎保留原仓库链接和项目致谢。
 
-**Feedback**: If a stowed menu bar app does not respond to clicks as expected, please [open an issue](https://github.com/zalelew/psst/issues/new/choose) with your macOS version, Psst! version/build, the affected app name, and reproduction steps.
+**问题反馈**：如果展开收纳框后无法正常点击某个菜单栏软件，请前往 [Issues](https://github.com/zalelew/psst/issues/new/choose) 提交反馈，并附上 macOS 版本、Psst! 版本与构建号、涉及的应用名和复现步骤。
