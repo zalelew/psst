@@ -1,0 +1,26 @@
+name: Feature Request
+description: Suggest an improvement or workflow idea for Psst!
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: use-case
+    attributes:
+      label: Use Case & Problem
+      description: Describe the menu bar workflow that feels awkward or missing today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Behavior
+      description: Describe the interaction or change you would expect to see.
+    validations:
+      required: true
+  - type: textarea
+    id: workaround
+    attributes:
+      label: Current Workaround
+      description: How are you handling this right now?
+    validations:
+      required: false

@@ -1,0 +1,46 @@
+# Build artifacts & archives
+.build/
+.swiftpm/
+build/
+DerivedData/
+*.app/
+*.dmg
+*.zip
+*.pkg
+*.xcarchive/
+*.dSYM/
+appcast.xml
+
+# macOS & editor noise
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+*.swp
+*.swo
+.vscode/
+.idea/
+xcuserdata/
+*.xcuserstate
+
+# Credentials, signing keys & logs
+*.key
+*.pem
+*.p12
+*.cer
+*.mobileprovision
+*.provisionprofile
+*.env.local
+.env
+*.log
+*.plist.bak
+sparkle_private_key*
+
+# Local internal handoff, task specs & staging archives (never committed)
+HANDOFF.md
+CROSS_ACCOUNT_HANDOFF.md
+PROGRESS.md
+BLOCKED.md
+Psst-GitHub建库与自动发版任务书.md
+GitHub开源项目与AI-Skill主页搭建指南.md
+Resources/Psst_最终双版本图标素材_Xcode规范/

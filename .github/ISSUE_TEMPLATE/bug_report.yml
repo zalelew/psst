@@ -1,0 +1,67 @@
+name: Bug Report
+description: Report a reproducible issue with Psst!
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please remove any personal information, account names, or private window titles from screenshots and logs before submitting.
+        For security vulnerabilities, use the private Security Advisory channel instead of a public issue.
+  - type: input
+    id: app-version
+    attributes:
+      label: Psst! Version & Build
+      description: Found in right-click -> About Psst!
+      placeholder: "e.g., v1.4.0 (Build 6)"
+    validations:
+      required: true
+  - type: input
+    id: macos-version
+    attributes:
+      label: macOS Version & Architecture
+      placeholder: "e.g., macOS 27.3 (Apple Silicon arm64)"
+    validations:
+      required: true
+  - type: dropdown
+    id: permission-tier
+    attributes:
+      label: Authorization Mode
+      options:
+        - Zero-permission (Quick Stow only)
+        - Per-app access (selected menu bar apps)
+        - Full access (Accessibility / System & App Protection Override)
+        - Not sure
+    validations:
+      required: true
+  - type: input
+    id: affected-apps
+    attributes:
+      label: Affected Menu Bar App(s)
+      placeholder: "e.g., WeChat, BetterDisplay, Notion (if applicable)"
+    validations:
+      required: false
+  - type: textarea
+    id: repro-steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. ...
+        2. ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected-actual
+    attributes:
+      label: Expected vs. Actual Behavior
+      description: What you expected to happen, and what actually happened.
+    validations:
+      required: true
+  - type: textarea
+    id: extra-context
+    attributes:
+      label: Additional Context or Redacted Screenshots
+      description: Display setup (single/multi-monitor, notch, light/dark mode) or redacted screenshots.
+    validations:
+      required: false

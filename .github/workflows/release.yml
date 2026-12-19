@@ -1,0 +1,426 @@
+name: Release Psst!
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: psst-release-pipeline
+  cancel-in-progress: false
+
+jobs:
+  build-and-verify:
+    name: Build, Test & Verify Archive
+    runs-on: macos-26
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.validate.outputs.tag }}
+      version: ${{ steps.validate.outputs.version }}
+      build_number: ${{ steps.validate.outputs.build_number }}
+      sparkle_version: ${{ steps.validate.outputs.sparkle_version }}
+      zip_sha256: ${{ steps.archive.outputs.zip_sha256 }}
+      arch: ${{ steps.archive.outputs.arch }}
+      min_macos: ${{ steps.validate.outputs.min_macos }}
+      commit_sha: ${{ github.sha }}
+
+    steps:
+      - name: Checkout repository with full history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Validate repository, tag format, ancestry and version source
+        id: validate
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REPOSITORY}" != "zalelew/psst" ]]; then
+            echo "ERROR: Unexpected repository ${GITHUB_REPOSITORY}" >&2
+            exit 1
+          fi
+
+          TAG="${GITHUB_REF_NAME}"
+          if [[ ! "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "ERROR: Invalid release tag format: $TAG" >&2
+            exit 1
+          fi
+          VERSION="${TAG#v}"
+
+          git fetch origin main --depth=0 || git fetch origin main
+          if ! git merge-base --is-ancestor "${GITHUB_SHA}" origin/main; then
+            echo "ERROR: Tagged commit ${GITHUB_SHA} is not reachable from origin/main" >&2
+            exit 1
+          fi
+
+          source ./version.env
+          if [[ "${PSST_VERSION}" != "${VERSION}" ]]; then
+            echo "ERROR: version.env PSST_VERSION (${PSST_VERSION}) does not match tag (${VERSION})" >&2
+            exit 1
+          fi
+          if [[ ! "${PSST_BUILD_NUMBER}" =~ ^[1-9][0-9]*$ ]]; then
+            echo "ERROR: Invalid PSST_BUILD_NUMBER: ${PSST_BUILD_NUMBER}" >&2
+            exit 1
+          fi
+
+          # 校验不得低于已发布最新正式版的语义化版本（仅对新标签生效；同标签已发布场景由发布作业处理）
+          LATEST_PUBLISHED="$(gh release list --repo zalelew/psst --exclude-drafts --exclude-pre-releases --limit 20 --json tagName --jq '.[].tagName' | grep -E '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$' | python3 -c '
+          import sys
+          tags = [t.strip() for t in sys.stdin if t.strip()]
+          if not tags: sys.exit(0)
+          tags.sort(key=lambda t: tuple(int(x) for x in t[1:].split(".")))
+          print(tags[-1])
+          ' || true)"
+
+          if [[ -n "${LATEST_PUBLISHED}" && "${LATEST_PUBLISHED}" != "${TAG}" ]]; then
+            CMP="$(python3 -c '
+          import sys
+          a = tuple(int(x) for x in sys.argv[1].lstrip("v").split("."))
+          b = tuple(int(x) for x in sys.argv[2].lstrip("v").split("."))
+          print(1 if a > b else (-1 if a < b else 0))
+          ' "${TAG}" "${LATEST_PUBLISHED}")"
+            if [[ "${CMP}" -le 0 ]]; then
+              echo "ERROR: Tag ${TAG} is not newer than latest published release ${LATEST_PUBLISHED}" >&2
+              exit 1
+            fi
+          fi
+
+          {
+            echo "tag=${TAG}"
+            echo "version=${VERSION}"
+            echo "build_number=${PSST_BUILD_NUMBER}"
+            echo "sparkle_version=${PSST_SPARKLE_VERSION}"
+            echo "min_macos=${PSST_MIN_MACOS}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Record toolchain info
+        run: |
+          sw_vers
+          uname -m
+          xcodebuild -version || true
+          swift --version
+
+      - name: Run unit test suite
+        run: |
+          ./scripts/run_tests.sh
+
+      - name: Build Release app bundle and verify archive
+        id: archive
+        run: |
+          set -euo pipefail
+          source ./version.env
+          DIST_DIR="${RUNNER_TEMP}/psst-dist"
+          rm -rf "$DIST_DIR" && mkdir -p "$DIST_DIR"
+
+          ./scripts/build_app.sh "$DIST_DIR"
+          APP="$DIST_DIR/Psst!.app"
+
+          # 校验 Info.plist 与许可资源
+          PLIST="$APP/Contents/Info.plist"
+          ACTUAL_BID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$PLIST")"
+          ACTUAL_VER="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$PLIST")"
+          ACTUAL_BUILD="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$PLIST")"
+          ACTUAL_FEED="$(/usr/libexec/PlistBuddy -c 'Print :SUFeedURL' "$PLIST")"
+          ACTUAL_KEY="$(/usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' "$PLIST")"
+          ACTUAL_VERIFY="$(/usr/libexec/PlistBuddy -c 'Print :SUVerifyUpdateBeforeExtraction' "$PLIST")"
+          ACTUAL_SIGNED_FEED="$(/usr/libexec/PlistBuddy -c 'Print :SURequireSignedFeed' "$PLIST")"
+          ACTUAL_BUNDLE_CHECK="$(/usr/libexec/PlistBuddy -c 'Print :SURequireFeedBundleIdentifier' "$PLIST")"
+
+          [[ "$ACTUAL_BID" == "$PSST_BUNDLE_ID" ]] || { echo "Bundle ID mismatch: $ACTUAL_BID"; exit 1; }
+          [[ "$ACTUAL_VER" == "${{ steps.validate.outputs.version }}" ]] || { echo "Version mismatch: $ACTUAL_VER"; exit 1; }
+          [[ "$ACTUAL_BUILD" == "${{ steps.validate.outputs.build_number }}" ]] || { echo "Build mismatch: $ACTUAL_BUILD"; exit 1; }
+          [[ "$ACTUAL_FEED" == "$PSST_FEED_URL" ]] || { echo "SUFeedURL mismatch: $ACTUAL_FEED"; exit 1; }
+          [[ "$ACTUAL_KEY" == "$PSST_PUBLIC_ED_KEY" ]] || { echo "SUPublicEDKey mismatch"; exit 1; }
+          [[ "$ACTUAL_VERIFY" == "true" ]] || { echo "SUVerifyUpdateBeforeExtraction must be true"; exit 1; }
+          [[ "$ACTUAL_SIGNED_FEED" == "true" ]] || { echo "SURequireSignedFeed must be true"; exit 1; }
+          [[ "$ACTUAL_BUNDLE_CHECK" == "true" ]] || { echo "SURequireFeedBundleIdentifier must be true"; exit 1; }
+          [[ -s "$APP/Contents/Resources/LICENSE" ]] || { echo "Missing bundled LICENSE"; exit 1; }
+          [[ -s "$APP/Contents/Resources/NOTICE" ]] || { echo "Missing bundled NOTICE"; exit 1; }
+
+          ARCHS="$(lipo -archs "$APP/Contents/MacOS/Psst")"
+          echo "Built executable architectures: ${ARCHS}"
+
+          codesign --verify --deep --strict --verbose=2 "$APP"
+
+          ZIP_PATH="${RUNNER_TEMP}/Psst.zip"
+          rm -f "$ZIP_PATH"
+          ditto -c -k --sequesterRsrc --keepParent "$APP" "$ZIP_PATH"
+
+          # 解压至全新空目录复验顶层结构、符号链接、可执行权限与签名
+          VERIFY_DIR="${RUNNER_TEMP}/psst-verify-extract"
+          rm -rf "$VERIFY_DIR" && mkdir -p "$VERIFY_DIR"
+          ditto -x -k "$ZIP_PATH" "$VERIFY_DIR"
+
+          TOP_ENTRIES="$(find "$VERIFY_DIR" -mindepth 1 -maxdepth 1 ! -name '__MACOSX' ! -name '.DS_Store' -exec basename {} \;)"
+          if [[ "$TOP_ENTRIES" != "Psst!.app" ]]; then
+            echo "ERROR: Archive must contain exactly one top-level app bundle (Psst!.app), got:" >&2
+            echo "$TOP_ENTRIES" >&2
+            exit 1
+          fi
+          [[ -L "$VERIFY_DIR/Psst!.app/Contents/Frameworks/Sparkle.framework/Versions/Current" ]] || { echo "Broken Sparkle symlink"; exit 1; }
+          [[ -x "$VERIFY_DIR/Psst!.app/Contents/MacOS/Psst" ]] || { echo "Main binary not executable"; exit 1; }
+          codesign --verify --deep --strict --verbose=2 "$VERIFY_DIR/Psst!.app"
+
+          ZIP_SHA256="$(shasum -a 256 "$ZIP_PATH" | awk '{print $1}')"
+          echo "Psst.zip SHA-256: ${ZIP_SHA256}"
+
+          {
+            echo "zip_sha256=${ZIP_SHA256}"
+            echo "arch=${ARCHS}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Upload verified release candidate artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: psst-release-archive
+          path: ${{ runner.temp }}/Psst.zip
+          retention-days: 5
+          if-no-files-found: error
+
+  sign-and-publish:
+    name: Sign Appcast & Publish Release
+    needs: build-and-verify
+    runs-on: macos-26
+    environment: release
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Download verified archive artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: psst-release-archive
+          path: ${{ runner.temp }}/stage
+
+      - name: Sign archive & appcast, create draft, verify remote digest and publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SPARKLE_EDDSA_PRIVATE_KEY: ${{ secrets.SPARKLE_EDDSA_PRIVATE_KEY }}
+          TAG: ${{ needs.build-and-verify.outputs.tag }}
+          VERSION: ${{ needs.build-and-verify.outputs.version }}
+          BUILD_NUMBER: ${{ needs.build-and-verify.outputs.build_number }}
+          SPARKLE_VERSION: ${{ needs.build-and-verify.outputs.sparkle_version }}
+          EXPECTED_ZIP_SHA256: ${{ needs.build-and-verify.outputs.zip_sha256 }}
+          ARCHS: ${{ needs.build-and-verify.outputs.arch }}
+          MIN_MACOS: ${{ needs.build-and-verify.outputs.min_macos }}
+          COMMIT_SHA: ${{ needs.build-and-verify.outputs.commit_sha }}
+        run: |
+          set -euo pipefail
+          source ./version.env
+
+          if [[ -z "${SPARKLE_EDDSA_PRIVATE_KEY}" ]]; then
+            echo "ERROR: Missing SPARKLE_EDDSA_PRIVATE_KEY secret in release environment" >&2
+            exit 1
+          fi
+
+          # 检查该标签是否已有正式版或草稿
+          EXISTING_JSON="$(gh release view "${TAG}" --repo zalelew/psst --json isDraft,targetCommitish,assets 2>/dev/null || true)"
+          if [[ -n "${EXISTING_JSON}" ]]; then
+            IS_DRAFT="$(echo "${EXISTING_JSON}" | python3 -c 'import sys,json; print(str(json.load(sys.stdin)["isDraft"]).lower())')"
+            if [[ "${IS_DRAFT}" == "false" ]]; then
+              echo "==> Release ${TAG} is already published; verifying existing assets only without modifying."
+              gh release view "${TAG}" --repo zalelew/psst --json tagName,url,assets
+              exit 0
+            fi
+            DRAFT_COMMIT="$(echo "${EXISTING_JSON}" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("targetCommitish",""))')"
+            if [[ -n "${DRAFT_COMMIT}" && "${DRAFT_COMMIT}" != "${COMMIT_SHA}" && "${DRAFT_COMMIT}" != "${TAG}" ]]; then
+              echo "ERROR: Existing draft for ${TAG} points to different commit (${DRAFT_COMMIT} vs ${COMMIT_SHA}); aborting." >&2
+              exit 1
+            fi
+          fi
+
+          STAGE_DIR="${RUNNER_TEMP}/stage"
+          ZIP_PATH="${STAGE_DIR}/Psst.zip"
+          ACTUAL_ZIP_SHA256="$(shasum -a 256 "${ZIP_PATH}" | awk '{print $1}')"
+          if [[ "${ACTUAL_ZIP_SHA256}" != "${EXPECTED_ZIP_SHA256}" ]]; then
+            echo "ERROR: Downloaded artifact SHA-256 mismatch" >&2
+            exit 1
+          fi
+
+          # 下载锁定版本的 Sparkle 发行工具包并校验完整 SHA-256
+          SPARKLE_TOOLS="${RUNNER_TEMP}/sparkle-tools"
+          rm -rf "${SPARKLE_TOOLS}" && mkdir -p "${SPARKLE_TOOLS}"
+          SPARKLE_TAR="${SPARKLE_TOOLS}/Sparkle-${SPARKLE_VERSION}.tar.xz"
+          curl -sSL "https://github.com/sparkle-project/Sparkle/releases/download/${SPARKLE_VERSION}/Sparkle-${SPARKLE_VERSION}.tar.xz" -o "${SPARKLE_TAR}"
+          SPARKLE_TAR_SHA="$(shasum -a 256 "${SPARKLE_TAR}" | awk '{print $1}')"
+          EXPECTED_SPARKLE_TAR_SHA="34940e60a4f8a0b1c3bcbb8a6ecc15a0708b55d0b667e9a3bfc732df354bb89e"
+          if [[ "${SPARKLE_VERSION}" == "2.11.0" && "${SPARKLE_TAR_SHA}" != "${EXPECTED_SPARKLE_TAR_SHA}" ]]; then
+            echo "ERROR: Sparkle tarball SHA-256 mismatch: ${SPARKLE_TAR_SHA}" >&2
+            exit 1
+          fi
+          tar -xf "${SPARKLE_TAR}" -C "${SPARKLE_TOOLS}"
+
+          GEN_APPCAST="${SPARKLE_TOOLS}/bin/generate_appcast"
+          SIGN_UPDATE="${SPARKLE_TOOLS}/bin/sign_update"
+
+          # 准备 Sparkle 内嵌更新说明（Psst.md 同名，由 --embed-release-notes 嵌入已签名 appcast.xml）
+          APPCAST_DIR="${RUNNER_TEMP}/appcast-src"
+          rm -rf "${APPCAST_DIR}" && mkdir -p "${APPCAST_DIR}"
+          cp "${ZIP_PATH}" "${APPCAST_DIR}/Psst.zip"
+
+          cat <<EOF > "${APPCAST_DIR}/Psst.md"
+          ## Psst! ${TAG} (Build ${BUILD_NUMBER})
+
+          - Container-style macOS menu bar manager with adaptive frosted tray, drag-to-stow, drag-to-reorder, and native menu interaction.
+          - Dual-path accessibility authorization guidance (per-app menu bar access or full access) plus zero-permission quick stow.
+          - Built-in About window with bundled MIT LICENSE & NOTICE and signed Sparkle 2 in-app updates.
+          - Requirements: macOS ${MIN_MACOS}+ (${ARCHS}). Note: ad-hoc signed, not notarized.
+          EOF
+
+          # 用标准输入安全传入私钥生成签名清单（固定版本 URL，避免指向 mutable latest）
+          printf '%s\n' "${SPARKLE_EDDSA_PRIVATE_KEY}" | "${GEN_APPCAST}" \
+            --ed-key-file - \
+            --download-url-prefix "https://github.com/zalelew/psst/releases/download/${TAG}/" \
+            --link "https://github.com/zalelew/psst/releases/tag/${TAG}" \
+            --full-release-notes-url "https://github.com/zalelew/psst/releases/tag/${TAG}" \
+            --embed-release-notes \
+            -o "${STAGE_DIR}/appcast.xml" \
+            "${APPCAST_DIR}"
+
+          APPCAST_PATH="${STAGE_DIR}/appcast.xml"
+
+          # 严格校验生成的 appcast.xml 字段、固定 URL、长度与双签名
+          python3 - "${APPCAST_PATH}" "${ZIP_PATH}" "${TAG}" "${VERSION}" "${BUILD_NUMBER}" "${PSST_BUNDLE_ID}" <<'PY'
+          import sys, xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          appcast_path, zip_path, tag, ver, build, bid = sys.argv[1:]
+          xml_text = Path(appcast_path).read_text(encoding="utf-8")
+          root = ET.fromstring(xml_text)
+          ns = {"sparkle": "http://www.andymatuschak.org/xml-namespaces/sparkle"}
+
+          items = root.findall(".//item")
+          assert len(items) == 1, f"Expected 1 item in appcast, got {len(items)}"
+          item = items[0]
+
+          actual_ver = item.findtext("sparkle:shortVersionString", namespaces=ns)
+          actual_build = item.findtext("sparkle:version", namespaces=ns)
+          actual_bid = item.findtext("sparkle:bundleIdentifier", namespaces=ns)
+          enc = item.find("enclosure")
+          assert enc is not None, "Missing enclosure"
+
+          expected_url = f"https://github.com/zalelew/psst/releases/download/{tag}/Psst.zip"
+          actual_url = enc.attrib.get("url")
+          actual_len = int(enc.attrib.get("length", "0"))
+          expected_len = Path(zip_path).stat().st_size
+          ed_sig = enc.attrib.get("{http://www.andymatuschak.org/xml-namespaces/sparkle}edSignature", "")
+
+          assert actual_ver == ver, f"shortVersionString mismatch: {actual_ver} != {ver}"
+          assert actual_build == build, f"version(build) mismatch: {actual_build} != {build}"
+          assert actual_bid == bid, f"bundleIdentifier mismatch: {actual_bid} != {bid}"
+          assert actual_url == expected_url, f"enclosure url mismatch: {actual_url} != {expected_url}"
+          assert actual_len == expected_len, f"length mismatch: {actual_len} != {expected_len}"
+          assert len(ed_sig) > 40, "Missing or invalid sparkle:edSignature"
+          print(f"VERIFIED_APPCAST_FIELDS edSignature={ed_sig}")
+          PY
+
+          ED_SIG="$(python3 -c '
+          import sys, xml.etree.ElementTree as ET
+          root = ET.parse(sys.argv[1]).getroot()
+          enc = root.find(".//item/enclosure")
+          print(enc.attrib["{http://www.andymatuschak.org/xml-namespaces/sparkle}edSignature"])
+          ' "${APPCAST_PATH}")"
+
+          printf '%s\n' "${SPARKLE_EDDSA_PRIVATE_KEY}" | "${SIGN_UPDATE}" --ed-key-file - --verify "${ZIP_PATH}" "${ED_SIG}"
+          printf '%s\n' "${SPARKLE_EDDSA_PRIVATE_KEY}" | "${SIGN_UPDATE}" --ed-key-file - --verify "${APPCAST_PATH}"
+
+          ZIP_SHA256="$(shasum -a 256 "${ZIP_PATH}" | awk '{print $1}')"
+          APPCAST_SHA256="$(shasum -a 256 "${APPCAST_PATH}" | awk '{print $1}')"
+          echo "Local Psst.zip SHA-256:    ${ZIP_SHA256}"
+          echo "Local appcast.xml SHA-256: ${APPCAST_SHA256}"
+
+          # 准备 GitHub Release 说明文件
+          NOTES_FILE="${STAGE_DIR}/RELEASE_NOTES.md"
+          cat <<EOF > "${NOTES_FILE}"
+          ## Psst! ${TAG} (Build ${BUILD_NUMBER})
+
+          ### Highlights
+          - Container-style macOS menu bar manager: hold \`⌘\` to drag menu bar icons into Psst!, or use **Quick Stow Apps** with zero permissions.
+          - Click Psst! to open an adaptive frosted glass tray right below the menu bar, preserving native menus, popovers, and original app window positions.
+          - Clear dual-path authorization guide below System Settings (choose per-app menu bar access or full access).
+          - Built-in **About Psst!** window with bundled \`LICENSE\` & \`NOTICE\`, plus signed Sparkle 2 in-app updates.
+
+          ### Compatibility & Signing
+          - **Minimum OS**: macOS ${MIN_MACOS}+ (native visibility engine on macOS 27+; dynamic spacer fallback on macOS 13–26)
+          - **Architecture**: \`${ARCHS}\` (Apple Silicon)
+          - **Code Signing**: Ad-hoc signed, **not** Developer ID signed or Apple notarized.
+            - Download \`Psst.zip\`, unzip, move \`Psst!.app\` into \`/Applications\`, and launch it.
+            - If macOS warns that the developer cannot be verified, open **System Settings → Privacy & Security → Open Anyway** after verifying the file hash below.
+            - Because releases are ad-hoc signed, macOS may require re-enabling Accessibility / System & App Protection Override after updating.
+
+          ### Checksums (SHA-256)
+          - \`Psst.zip\`: \`${ZIP_SHA256}\`
+          - \`appcast.xml\`: \`${APPCAST_SHA256}\`
+
+          ### Known Limitations
+          - On macOS 27.3, while menu bar restriction is active, Control Center modules \`FocusModes\`, \`AirDrop\`, and \`NowPlaying\` may be suppressed by the OS assessment policy; Fast User Switching is automatically preserved by Psst!.
+          EOF
+
+          # 创建或补全草稿 Release
+          if [[ -z "${EXISTING_JSON}" ]]; then
+            gh release create "${TAG}" "${ZIP_PATH}" "${APPCAST_PATH}" \
+              --repo zalelew/psst \
+              --verify-tag \
+              --draft \
+              --title "Psst! ${TAG}" \
+              --notes-file "${NOTES_FILE}"
+          else
+            EXISTING_ASSETS="$(echo "${EXISTING_JSON}" | python3 -c 'import sys,json; print(" ".join(a["name"] for a in json.load(sys.stdin).get("assets", [])))')"
+            for f in "${ZIP_PATH}" "${APPCAST_PATH}"; do
+              base="$(basename "$f")"
+              if [[ " ${EXISTING_ASSETS} " != *" ${base} "* ]]; then
+                gh release upload "${TAG}" "$f" --repo zalelew/psst
+              fi
+            done
+          fi
+
+          # 使用已认证资产接口回拉草稿资产，核对字节、本地 SHA-256、API digest 与双签名
+          REDL_DIR="${RUNNER_TEMP}/redownload"
+          rm -rf "${REDL_DIR}" && mkdir -p "${REDL_DIR}"
+          gh release download "${TAG}" --repo zalelew/psst -D "${REDL_DIR}" -p "Psst.zip" -p "appcast.xml"
+
+          DL_ZIP_SHA="$(shasum -a 256 "${REDL_DIR}/Psst.zip" | awk '{print $1}')"
+          DL_APPCAST_SHA="$(shasum -a 256 "${REDL_DIR}/appcast.xml" | awk '{print $1}')"
+          [[ "${DL_ZIP_SHA}" == "${ZIP_SHA256}" ]] || { echo "ERROR: Redownloaded Psst.zip SHA-256 mismatch"; exit 1; }
+          [[ "${DL_APPCAST_SHA}" == "${APPCAST_SHA256}" ]] || { echo "ERROR: Redownloaded appcast.xml SHA-256 mismatch"; exit 1; }
+
+          printf '%s\n' "${SPARKLE_EDDSA_PRIVATE_KEY}" | "${SIGN_UPDATE}" --ed-key-file - --verify "${REDL_DIR}/Psst.zip" "${ED_SIG}"
+          printf '%s\n' "${SPARKLE_EDDSA_PRIVATE_KEY}" | "${SIGN_UPDATE}" --ed-key-file - --verify "${REDL_DIR}/appcast.xml"
+
+          # 核对 GitHub Release Assets API digest 字段
+          ASSETS_API_JSON="$(gh api "repos/zalelew/psst/releases/tags/${TAG}" 2>/dev/null || gh release view "${TAG}" --repo zalelew/psst --json assets)"
+          python3 - "${ASSETS_API_JSON}" "${ZIP_SHA256}" "${APPCAST_SHA256}" <<'PY'
+          import json, sys
+          data = json.loads(sys.argv[1])
+          assets = data.get("assets", [])
+          expected = {
+              "Psst.zip": f"sha256:{sys.argv[2]}",
+              "appcast.xml": f"sha256:{sys.argv[3]}",
+          }
+          found = {}
+          for a in assets:
+              name = a.get("name")
+              if name in expected:
+                  found[name] = a.get("digest")
+          for name, exp in expected.items():
+              assert name in found, f"Missing asset {name} in release API"
+              if found[name] is not None:
+                  assert found[name] == exp, f"API digest mismatch for {name}: {found[name]} != {exp}"
+                  print(f"VERIFIED_API_DIGEST {name}={found[name]}")
+              else:
+                  print(f"API_DIGEST_PENDING {name} (local redownload SHA-256 already verified)")
+          PY
+
+          # 全部核对无误，正式发布并设为 Latest
+          gh release edit "${TAG}" --repo zalelew/psst --draft=false --latest
+          echo "==> Published Psst! ${TAG} successfully."
