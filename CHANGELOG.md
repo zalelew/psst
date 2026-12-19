@@ -2,6 +2,14 @@
 
 All notable changes to **Psst!** are documented in this file and mirrored on [GitHub Releases](https://github.com/zalelew/psst/releases).
 
+## [1.4.1] - 2026-12-19
+
+First published GitHub Release (`Build 7`) with signed Sparkle 2 appcast verification and Simplified Chinese default repository homepage.
+
+### Changed
+- Set Simplified Chinese (`README.md`) as the default repository homepage with English (`README_EN.md`) cross-link and localized visual showcase.
+- Verified end-to-end automated release pipeline (`Psst.zip` + signed `appcast.xml` with channel-level `sparkle:bundleIdentifier` and draft asset digest checks).
+
 ## [1.4.0] - 2026-12-19
 
 First public open-source release under the MIT License.

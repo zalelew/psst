@@ -13,9 +13,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/zalelew/psst/releases"><strong>查看发布版本</strong></a> ·
+  <a href="https://github.com/zalelew/psst/releases/latest/download/Psst.zip"><strong>下载 Mac 版（Psst.zip）</strong></a> ·
+  <a href="https://github.com/zalelew/psst/releases/latest">最新版本说明</a> ·
   <a href="#本地构建与二次开发">从源码构建</a> ·
-  <a href="#权限与隐私说明">权限说明</a> ·
   <a href="./LICENSE">MIT 协议</a>
 </p>
 
@@ -58,7 +58,8 @@
 
 ## 安装与第一次成功使用
 
-> 首个正式版本发布并完成验收后，预编译安装包会提供在 [GitHub Releases](https://github.com/zalelew/psst/releases) 页面；你也可以随时直接 [从源码本地构建](#本地构建与二次开发)。
+- **最新稳定版直链**：[下载 Psst.zip](https://github.com/zalelew/psst/releases/latest/download/Psst.zip)（仅 Apple Silicon `arm64`，请勿误下 *Source code*）
+- **发布说明与 SHA-256 校验值**：[查看最新版本页](https://github.com/zalelew/psst/releases/latest)
 
 ### 运行前提
 
@@ -71,7 +72,7 @@
 
 ### 安装步骤
 
-1. 打开 [GitHub Releases](https://github.com/zalelew/psst/releases)，在 Assets 区域下载 **`Psst.zip`**（请勿误选 *Source code*）。
+1. 点击 [下载最新 `Psst.zip`](https://github.com/zalelew/psst/releases/latest/download/Psst.zip)（或前往 [最新发布页](https://github.com/zalelew/psst/releases/latest) 在 Assets 中选择 `Psst.zip`，切勿误选 *Source code*）。
 2. 解压 `Psst.zip`，将 **`Psst!.app`** 拖入 **`/Applications`（应用程序）** 文件夹。
    - **必看**：在 macOS 27+ 系统中，`MenuBarAgent` 仅对位于 `/Applications` 内的应用按 Bundle ID 维护菜单栏可见性白名单。
 3. 打开 **`Psst!.app`**。菜单栏会出现一只小猫爪图标（纯菜单栏常驻，不显示 Dock 图标，不弹出主窗口）。

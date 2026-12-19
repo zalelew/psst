@@ -13,9 +13,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/zalelew/psst/releases"><strong>View Releases</strong></a> ·
+  <a href="https://github.com/zalelew/psst/releases/latest/download/Psst.zip"><strong>Download for macOS (Psst.zip)</strong></a> ·
+  <a href="https://github.com/zalelew/psst/releases/latest">Latest Release</a> ·
   <a href="#build-from-source">Build from Source</a> ·
-  <a href="#permissions--privacy">Permissions</a> ·
   <a href="./LICENSE">MIT License</a>
 </p>
 
@@ -58,7 +58,8 @@
 
 ## Install & First Success
 
-> Prebuilt release packages are published on the [GitHub Releases](https://github.com/zalelew/psst/releases) page once the first release completes verification. Until then, you can [build directly from source](#build-from-source).
+- **Direct download (latest stable)**: [Download Psst.zip](https://github.com/zalelew/psst/releases/latest/download/Psst.zip) (`arm64` Apple Silicon; do not pick *Source code*)
+- **Release notes & SHA-256 checksums**: [View Latest Release](https://github.com/zalelew/psst/releases/latest)
 
 ### Prerequisites
 
@@ -71,7 +72,7 @@
 
 ### Installing a Release Build
 
-1. Open [GitHub Releases](https://github.com/zalelew/psst/releases) and download **`Psst.zip`** from the Assets section (do not download *Source code*).
+1. Download **`Psst.zip`** directly via the [latest download link](https://github.com/zalelew/psst/releases/latest/download/Psst.zip) (or from the Assets section of the [Latest Release](https://github.com/zalelew/psst/releases/latest); do not download *Source code*).
 2. Unzip `Psst.zip` and move **`Psst!.app`** into **`/Applications`**.
    - On macOS 27+, `MenuBarAgent` tracks menu bar policies by bundle identifier only for apps located inside `/Applications`.
 3. Launch **`Psst!.app`**. A small paw icon appears in the menu bar (no Dock icon or main window is created).
