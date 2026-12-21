@@ -25,7 +25,7 @@
 
 ---
 
-## 看一眼就会用
+## 🐾 看一眼就会用
 
 <p align="center">
   <img src="./docs/assets/hero-showcase-cn.png" width="880" alt="Psst! 菜单栏三步效果对比：收纳前拥挤的菜单栏、收纳 6 个图标后只留猫爪的清爽菜单栏，以及点击展开紧贴菜单栏下方的毛玻璃独立收纳框">
@@ -37,7 +37,7 @@
 
 ---
 
-## 告别 macOS 27.3 蓝色「系统与 App 保护覆盖」菜单栏图标
+## 🛡️ 告别 macOS 27.3 蓝色「系统与 App 保护覆盖」菜单栏图标
 
 升级到 macOS 27.3 后，只要电脑里运行着窗口管理、剪贴板、快捷键或键鼠增强工具，顶部菜单栏就会多出一颗很显眼的**蓝色「系统与 App 保护覆盖」指示胶囊**（暗底圆角药丸里带亮蓝色叠层指针图标和活跃应用数量）。苹果在系统设置里没有提供关闭或隐藏开关，测试版流传的终端命令在正式版也已经失效，关掉实时活动后顶栏往往还会留下静态的白色叠层指针图标（`AXVisualSupportAgent`）。
 
@@ -52,7 +52,7 @@
 
 ---
 
-## 下载与安装
+## 📦 下载与安装
 
 最新稳定版直链 [下载 Psst.zip](https://github.com/zalelew/psst/releases/latest/download/Psst.zip)（仅 Apple Silicon `arm64`，请勿误下 *Source code*），版本说明和 SHA-256 校验值见 [最新发布页](https://github.com/zalelew/psst/releases/latest)。
 
@@ -80,7 +80,7 @@
 ---
 
 <details>
-<summary><strong>开发者与本地源码构建（Intel Mac 或二次开发请展开）</strong></summary>
+<summary><strong>🛠️ 开发者与本地源码构建（Intel Mac 或二次开发请展开）</strong></summary>
 
 需要 macOS 13+ 与 Xcode 或 Command Line Tools（`swift`、`iconutil`、`codesign`、`rsync`），适用于 `main` 分支和 `v*` 标签。
 
@@ -103,7 +103,7 @@ cd psst
 
 ---
 
-## 开源许可与反馈
+## 📄 开源许可与反馈
 
 Psst! 采用 [MIT License](./LICENSE) 开源，包含 Sparkle 在内的第三方组件声明见 [NOTICE](./NOTICE)，也已经内置进应用包里，在右键 **关于 Psst! → 许可与声明** 可以离线查看。
 

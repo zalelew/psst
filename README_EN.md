@@ -25,7 +25,7 @@
 
 ---
 
-## How It Works
+## 🐾 How It Works
 
 <p align="center">
   <img src="./docs/assets/hero-showcase.png" width="880" alt="Psst! menu bar workflow showing a crowded macOS menu bar before stowing, a clean bar with only the paw icon after stowing 6 apps, and the frosted floating tray right below the menu bar">
@@ -37,7 +37,7 @@
 
 ---
 
-## Hide the macOS 27.3 Blue “System & App Protection Override” Menu Bar Icon
+## 🛡️ Hide the macOS 27.3 Blue “System & App Protection Override” Menu Bar Icon
 
 After updating to macOS 27.3, running everyday window managers, clipboard tools, launchers, or input utilities pins a bright **blue “System & App Protection Override” indicator pill** to the menu bar (a dark rounded capsule with a blue stacked-layers cursor icon and an active app counter). Apple offers no switch in System Settings to turn it off, beta Terminal workarounds no longer work in release builds, and turning off Live Activities still leaves behind a static white icon (`AXVisualSupportAgent`).
 
@@ -52,7 +52,7 @@ Psst! keeps your top bar calm without system hacks.
 
 ---
 
-## Download & Install
+## 📦 Download & Install
 
 Grab the latest stable build directly via [Download Psst.zip](https://github.com/zalelew/psst/releases/latest/download/Psst.zip) (Apple Silicon `arm64` only; avoid *Source code*). Release notes and SHA-256 checksums live on the [Latest Release page](https://github.com/zalelew/psst/releases/latest).
 
@@ -80,7 +80,7 @@ Grab the latest stable build directly via [Download Psst.zip](https://github.com
 ---
 
 <details>
-<summary><strong>Build from Source & Developers (Intel Macs or Custom Builds)</strong></summary>
+<summary><strong>🛠️ Build from Source & Developers (Intel Macs or Custom Builds)</strong></summary>
 
 Requires macOS 13+ with Xcode or Xcode Command Line Tools (`swift`, `iconutil`, `codesign`, `rsync`). Works on `main` and release tags `v*`.
 
@@ -103,7 +103,7 @@ If you fork and ship your own builds with automatic updates enabled, replace `PS
 
 ---
 
-## License & Feedback
+## 📄 License & Feedback
 
 Psst! is open source under the [MIT License](./LICENSE). Third-party notices (including Sparkle) live in [NOTICE](./NOTICE) and inside the app bundle under **About Psst! → Licenses & Notices**.
 
