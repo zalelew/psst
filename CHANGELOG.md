@@ -1,34 +1,33 @@
-# Changelog
+# 更新日志
 
-All notable changes to **Psst!** are documented in this file and mirrored on [GitHub Releases](https://github.com/zalelew/psst/releases).
+**Psst!** 的重要版本更新都会记录在本文件中，并同步展示在 [GitHub Releases](https://github.com/zalelew/psst/releases) 与应用内更新弹窗中（默认跟随项目主页使用简体中文）。
 
 ## [1.4.2] - 2026-12-21
 
-Hotfix release (`Build 8`) superseding `v1.4.1` to resolve critical window-dragging and menu bar stability regressions on macOS 27.3.
+本版本（`Build 8`）为重要问题修复热更新，替代 `v1.4.1`，重点解决 macOS 27.3 下的前台窗口拖动失效与外层菜单栏图标乱跳问题。
 
-### Fixed
-- **Client-initiated window dragging freeze (WeChat, Notion, Electron/Qt apps)**: Removed legacy `.cghidEventTap` / `.hidSystemState` synthetic click injection and `CGWarpMouseCursorPosition` calls that could leave the macOS `WindowServer` drag state machine stuck.
-- **Unstowed outer menu bar icons expanding or jumping on click**: Retired the collapsed-state global left-click interception bridge (`SystemClickBridge`) so clicking unstowed system or third-party menu bar icons (Bluetooth, Clock, Control Center, third-party calendars, etc.) stays 100% native without momentarily un-hiding stowed apps or shifting icon positions.
-- **Safe tray click activation**: Prioritized zero-HID drawn-state accessibility actions (`AXPress` / `AXShowMenu`) with strict right-click semantics protection, falling back to post-release `.privateState` + `.cgSessionEventTap` events with `clickState = 1` only when needed.
-- **System menu bar host allowlist & jitter prevention**: Completed the macOS 27.3 system host allowlist (`Siri AI`, `Weather`, `Notification Center`, `Wi-Fi Agent`, `AccessibilityUIServer`, `MediaRemoteUI`, `Music Recognition`, `Script Menu`, etc.), eliminated unnecessary visibility assertion rebuilds on unrelated app exits, and prevented unidentified third-party outer icons from being misclassified as system items.
+### 修复
+- **修复微信、Notion 等应用窗口无法拖动的问题**：彻底移除旧版底层全局 HID 合成点击注入（`.cghidEventTap` / `.hidSystemState`）与光标强移调用，避免触发 macOS `WindowServer` 客户端窗口拖动状态机卡死。
+- **修复点击外层未折叠图标导致全部展开和位置乱跳的问题**：停用折叠态全局左键拦截，点击蓝牙、时钟、控制中心或外层第三方日历等未收纳图标时保持 100% 原生体验，不再误触展开收纳图标或挤动位置。
+- **优化收纳框内左/右键点击安全性与准确性**：已绘制上栏的图标优先使用零合成事件的无障碍动作（严格区分左右键语义），必要时在物理按键完全松开后再以安全会话级事件（`.privateState` + `.cgSessionEventTap`）补发点击。
+- **完善 macOS 27.3 系统菜单栏白名单与防抖动**：补全 Siri、天气、通知中心、Wi-Fi、辅助功能、脚本菜单、音乐识别等系统宿主白名单，避免无关进程退出引起菜单栏微抖动，并修正第三方外层图标误归类问题。
 
 ## [1.4.1] - 2026-12-19
 
-First published GitHub Release (`Build 7`) with signed Sparkle 2 appcast verification and Simplified Chinese default repository homepage.
+首个公开发布的 GitHub Release（`Build 7`），完善默认简体中文双语主页与 Sparkle 2 自动更新全链路验签。
 
-### Changed
-- Set Simplified Chinese (`README.md`) as the default repository homepage with English (`README_EN.md`) cross-link and localized visual showcase.
-- Verified end-to-end automated release pipeline (`Psst.zip` + signed `appcast.xml` with channel-level `sparkle:bundleIdentifier` and draft asset digest checks).
+### 变更
+- 将简体中文（`README.md`）设为默认仓库主页，并提供英文主页（`README_EN.md`）互链、本地化实景演示图及 macOS 27.3 蓝色「系统与 App 保护覆盖」图标专题说明。
+- 完成云端自动构建、Sparkle 2 双签 `appcast.xml`（含 channel 级 `bundleIdentifier` 与草稿资产摘要核验）端到端发布验证。
 
 ## [1.4.0] - 2026-12-19
 
-First public open-source release under the MIT License.
+基于 MIT 协议的首个公开开源版本（`Build 6`）。
 
-### Added
-- **Container-style menu bar organization**: Drag menu bar icons with `⌘` onto the Psst! icon (or pick them zero-permission via **Quick Stow Apps**) to tuck them into a floating frosted tray right below the menu bar.
-- **Adaptive floating tray**: Automatically resizes to fit stored icons, clamps to screen edges and notches, supports multi-display setups and horizontal overflow scrolling, and allows `⌘` drag-to-reorder and drag-out restoration.
-- **Dual-path authorization guidance**: Clear non-activating floating guidance below System Settings explaining both per-app menu bar access and full access modes, while keeping zero-permission quick stowing always available.
-- **Native interaction & anti-false-collapse**: Supports native left/right-click menus and popovers without relocating third-party app windows, backed by five-layer interaction guards and configurable auto-collapse delay.
-- **Anti-accidental-hiding & Fast User Switching companion (macOS 27+)**: Scans full running process bundles (including background helpers and system extras) so only explicitly stowed apps are hidden, and preserves Fast User Switching when active in Control Center.
-- **About Psst! window**: Displays app icon, version/build info, developer credit (`Zale`), copyright notice, direct GitHub repository link, and offline-readable `LICENSE` & `NOTICE` documents bundled inside the app.
-- **Signed in-app updates**: Integrated Sparkle 2.11.0 with EdDSA archive verification, signed appcast feeds (`SURequireSignedFeed`), bundle identifier enforcement, manual **Check for Updates…**, and toggleable automatic checks.
+### 新增
+- **容器式菜单栏收纳**：按住 `⌘` 将顶栏图标拖到猫爪上即可收纳，也支持免授权直接通过右键菜单「快速收纳应用」勾选隐藏。
+- **自适应毛玻璃独立收纳框**：紧贴顶部菜单栏下方展开，自动适配刘海、屏幕边缘、多显示器与横向滚动，支持框内 `⌘` 拖动排序与向上拖出放回。
+- **双路径授权引导**：保留默认免授权开箱即用，并在系统设置下方提供非抢焦点悬浮步骤指引，支持在 macOS 27.3+ 按菜单栏软件添加或开启完全访问权限。
+- **原生交互与防误折叠守卫**：支持收纳框内原位左/右键打开原软件菜单与弹窗，不搬移第三方主窗口位置，内置五重防误折叠守卫与自定义自动收起延迟。
+- **全量进程防误藏与快速用户切换保活（macOS 27+）**：仅隐藏明确加入收纳的软件，并在限制激活期间自动保留控制中心的快速用户切换入口。
+- **「关于 Psst!」窗口与签名自动更新**：内置版本信息、开发者署名、GitHub 链接与离线可查的 `LICENSE` / `NOTICE`，集成 Sparkle 2.11.0 EdDSA 验签应用内更新。

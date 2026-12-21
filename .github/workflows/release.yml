@@ -285,20 +285,20 @@ jobs:
 
           if [[ -n "${RELEASE_CHANGES}" ]]; then
             cat <<EOF > "${APPCAST_DIR}/Psst.md"
-          ## Psst! ${TAG} (Build ${BUILD_NUMBER})
+          ## Psst! ${TAG}（Build ${BUILD_NUMBER}）
 
           ${RELEASE_CHANGES}
 
-          - Requirements: macOS ${MIN_MACOS}+ (${ARCHS}). Note: ad-hoc signed, not notarized.
+          - 系统要求：macOS ${MIN_MACOS}+（${ARCHS}），当前版本采用 ad-hoc 签名（未公证）。
           EOF
           else
             cat <<EOF > "${APPCAST_DIR}/Psst.md"
-          ## Psst! ${TAG} (Build ${BUILD_NUMBER})
+          ## Psst! ${TAG}（Build ${BUILD_NUMBER}）
 
-          - Container-style macOS menu bar manager with adaptive frosted tray, drag-to-stow, drag-to-reorder, and native menu interaction.
-          - Dual-path accessibility authorization guidance (per-app menu bar access or full access) plus zero-permission quick stow.
-          - Built-in About window with bundled MIT LICENSE & NOTICE and signed Sparkle 2 in-app updates.
-          - Requirements: macOS ${MIN_MACOS}+ (${ARCHS}). Note: ad-hoc signed, not notarized.
+          - 容器式 macOS 菜单栏收纳工具：支持自适应毛玻璃独立收纳框、\`⌘\` 拖入/排序与原位原生菜单交互。
+          - 默认免授权「快速收纳应用」，并内置双路径权限指引（按菜单栏软件添加或完全访问）。
+          - 内置「关于 Psst!」离线许可查阅与 Sparkle 2 EdDSA 签名应用内更新。
+          - 系统要求：macOS ${MIN_MACOS}+（${ARCHS}），当前版本采用 ad-hoc 签名（未公证）。
           EOF
           fi
 
@@ -369,33 +369,33 @@ jobs:
           echo "Local Psst.zip SHA-256:    ${ZIP_SHA256}"
           echo "Local appcast.xml SHA-256: ${APPCAST_SHA256}"
 
-          # 准备 GitHub Release 说明文件
+          # 准备 GitHub Release 中文说明文件（默认跟随项目主页使用简体中文）
           NOTES_FILE="${STAGE_DIR}/RELEASE_NOTES.md"
           if [[ -n "${RELEASE_CHANGES}" ]]; then
             HIGHLIGHTS_BLOCK="${RELEASE_CHANGES}"
           else
-            HIGHLIGHTS_BLOCK=$'### Highlights\n- Container-style macOS menu bar manager: hold `⌘` to drag menu bar icons into Psst!, or use **Quick Stow Apps** with zero permissions.\n- Click Psst! to open an adaptive frosted glass tray right below the menu bar, preserving native menus, popovers, and original app window positions.\n- Clear dual-path authorization guide below System Settings (choose per-app menu bar access or full access).\n- Built-in **About Psst!** window with bundled `LICENSE` & `NOTICE`, plus signed Sparkle 2 in-app updates.'
+            HIGHLIGHTS_BLOCK=$'### 主要特性\n- **容器式菜单栏收纳**：右键猫爪通过 **快速收纳应用（免授权）** 直接勾选隐藏，开启权限后也可按住 `⌘` 把顶栏图标拖入猫爪。\n- **自适应毛玻璃独立收纳框**：点击猫爪紧贴菜单栏下方展开，保留原软件原生菜单、弹窗及主窗口位置。\n- **清晰的权限引导**：默认免授权可用，按需开启交互权限时在系统设置下方悬浮展示「按菜单栏软件添加 / 完全访问」双路径指引。\n- **签名应用内更新**：内置「关于 Psst!」离线 `LICENSE` / `NOTICE` 与 Sparkle 2 EdDSA 签名自动更新。'
           fi
 
           cat <<EOF > "${NOTES_FILE}"
-          ## Psst! ${TAG} (Build ${BUILD_NUMBER})
+          ## Psst! ${TAG}（Build ${BUILD_NUMBER}）
 
           ${HIGHLIGHTS_BLOCK}
 
-          ### Compatibility & Signing
-          - **Minimum OS**: macOS ${MIN_MACOS}+ (native visibility engine on macOS 27+; dynamic spacer fallback on macOS 13–26)
-          - **Architecture**: \`${ARCHS}\` (Apple Silicon)
-          - **Code Signing**: Ad-hoc signed, **not** Developer ID signed or Apple notarized.
-            - Download \`Psst.zip\`, unzip, move \`Psst!.app\` into \`/Applications\`, and launch it.
-            - If macOS warns that the developer cannot be verified, open **System Settings → Privacy & Security → Open Anyway** after verifying the file hash below.
-            - Because releases are ad-hoc signed, macOS may require re-enabling Accessibility / System & App Protection Override after updating.
+          ### 兼容性与安装说明
+          - **系统要求**：macOS ${MIN_MACOS}+（macOS 27+ 使用原生容器隐藏引擎；macOS 13–26 自动回退传统分隔项方案）
+          - **芯片架构**：\`${ARCHS}\`（Apple Silicon）
+          - **签名与首次打开**：当前版本采用 ad-hoc 签名，**未**使用付费 Apple Developer ID 签名及苹果公证。
+            - 下载下方 \`Psst.zip\` 解压后，将 \`Psst!.app\` 拖入 \`/Applications\`（应用程序）文件夹再启动。
+            - 若 macOS 提示无法验证开发者，请先对照下方 SHA-256 校验包体完整无误，再前往 **系统设置 → 隐私与安全性 → 仍要打开**。
+            - 由于采用 ad-hoc 签名，更新覆盖版本后如发现 \`⌘\` 拖入或收纳框内点击暂未生效，请在 **系统设置 → 隐私与安全性 → 辅助功能（或系统与 App 保护覆盖）** 将 Psst! 关闭再重新打开一次。
 
-          ### Checksums (SHA-256)
-          - \`Psst.zip\`: \`${ZIP_SHA256}\`
-          - \`appcast.xml\`: \`${APPCAST_SHA256}\`
+          ### 文件校验和（SHA-256）
+          - \`Psst.zip\`：\`${ZIP_SHA256}\`
+          - \`appcast.xml\`：\`${APPCAST_SHA256}\`
 
-          ### Known Limitations
-          - On macOS 27.3, while menu bar restriction is active, non-core Control Center modules (\`FocusModes\`, \`AirDrop\`, \`NowPlaying\`, etc.) and top-bar Live Activities are hidden by the OS assessment policy; core system items (Battery, Bluetooth, Clock, Displays, Input, Sound, Wi-Fi, Screen Mirroring, Control Center) stay visible and Fast User Switching is automatically preserved by Psst!.
+          ### 已知边界
+          - 在 macOS 27.3 菜单栏收纳限制激活期间，受系统底层策略限制，控制中心非核心子模块（如专注模式、隔空投送、播放中等）与顶栏实时活动会被系统同步收起；电池、蓝牙、时钟、显示器、输入法、声音、Wi-Fi、屏幕镜像及控制中心主图标保持原样，**快速用户切换**已由 Psst! 自动保活。
           EOF
 
           # 创建或补全草稿 Release
