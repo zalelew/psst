@@ -2,6 +2,16 @@
 
 All notable changes to **Psst!** are documented in this file and mirrored on [GitHub Releases](https://github.com/zalelew/psst/releases).
 
+## [1.4.2] - 2026-12-21
+
+Hotfix release (`Build 8`) superseding `v1.4.1` to resolve critical window-dragging and menu bar stability regressions on macOS 27.3.
+
+### Fixed
+- **Client-initiated window dragging freeze (WeChat, Notion, Electron/Qt apps)**: Removed legacy `.cghidEventTap` / `.hidSystemState` synthetic click injection and `CGWarpMouseCursorPosition` calls that could leave the macOS `WindowServer` drag state machine stuck.
+- **Unstowed outer menu bar icons expanding or jumping on click**: Retired the collapsed-state global left-click interception bridge (`SystemClickBridge`) so clicking unstowed system or third-party menu bar icons (Bluetooth, Clock, Control Center, third-party calendars, etc.) stays 100% native without momentarily un-hiding stowed apps or shifting icon positions.
+- **Safe tray click activation**: Prioritized zero-HID drawn-state accessibility actions (`AXPress` / `AXShowMenu`) with strict right-click semantics protection, falling back to post-release `.privateState` + `.cgSessionEventTap` events with `clickState = 1` only when needed.
+- **System menu bar host allowlist & jitter prevention**: Completed the macOS 27.3 system host allowlist (`Siri AI`, `Weather`, `Notification Center`, `Wi-Fi Agent`, `AccessibilityUIServer`, `MediaRemoteUI`, `Music Recognition`, `Script Menu`, etc.), eliminated unnecessary visibility assertion rebuilds on unrelated app exits, and prevented unidentified third-party outer icons from being misclassified as system items.
+
 ## [1.4.1] - 2026-12-19
 
 First published GitHub Release (`Build 7`) with signed Sparkle 2 appcast verification and Simplified Chinese default repository homepage.

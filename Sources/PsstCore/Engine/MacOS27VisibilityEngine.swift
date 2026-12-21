@@ -10,33 +10,55 @@ public final class MacOS27VisibilityEngine: MenuBarHidingEngine {
     /// 保留的系统菜单项编号范围（时钟、Wi-Fi、电池、控制中心、声音、蓝牙、屏幕镜像等）。
     public static let allowedSystemItemIDs = Array(0..<64)
     /// 始终默认放行的系统额外宿主（用户在容器内显式收纳的项仍会在此之后被扣减）。
-    /// 覆盖控制中心、传统菜单项、时钟、时间机器、VPN、隔空播放、屏幕共享、无障碍、输入法及系统代理，防止未收纳的系统图标被误藏。
+    /// 覆盖控制中心、传统菜单项、时钟、时间机器、VPN、隔空播放、屏幕共享、无障碍、输入法、Siri/Siri AI、天气及系统代理，防止未收纳的系统图标被误藏。
     public static let alwaysAllowedSystemBundles: Set<String> = [
         "com.apple.controlcenter",
         "com.apple.systemuiserver",
         "com.apple.TextInputMenuAgent",
+        "com.apple.TextInputSwitcher",
         "com.apple.Spotlight",
         "com.apple.Siri",
+        "com.apple.campo",
         "com.apple.ClockAngel",
         "com.apple.menuextra.TimeMachine",
         "com.apple.menuextra.vpn",
+        "com.apple.menuextra.eject",
+        "com.apple.menuextra.dwellcontrol",
+        "com.apple.menuextra.SafeEjectGPU",
+        "com.apple.menuextra.airport",
         "com.apple.AirPlayUIAgent",
         "com.apple.airplay.receiver",
         "com.apple.Sharing.AirDropUI",
+        "com.apple.MediaRemoteUI",
         "com.apple.MediaRemoteUIService",
+        "com.apple.NowPlayingTouchUI",
+        "com.apple.musicrecognition.mac",
         "com.apple.InCallService",
         "com.apple.ScreenSharingAgent",
+        "com.apple.AccessibilityUIServer",
         "com.apple.accessibility.AXVisualSupportAgent",
         "com.apple.accessibility.universalAccessAuthWarn",
+        "com.apple.DwellControl",
+        "com.apple.UniversalAccessControl",
         "com.apple.WindowManager",
         "com.apple.screenshot.launcher",
         "com.apple.NotificationCenter",
+        "com.apple.notificationcenterui",
         "com.apple.UserNotificationCenter",
         "com.apple.CoreLocationAgent",
         "com.apple.WiFiAgent",
+        "com.apple.wifi.WiFiAgent",
         "com.apple.BluetoothUIServer",
+        "com.apple.BluetoothUIService",
+        "com.apple.Batteries",
         "com.apple.OSDUIHelper",
+        "com.apple.PIPAgent",
+        "com.apple.RapportUIAgent",
+        "com.apple.ScreenTimeWidgetApplication",
+        "com.apple.ScriptMenuApp",
+        "com.apple.shortcuts.events",
         "com.apple.universalcontrol",
+        "com.apple.weather",
         "com.apple.weather.menu"
     ]
 
@@ -75,6 +97,8 @@ public final class MacOS27VisibilityEngine: MenuBarHidingEngine {
     }
     private var suspendedForSystemClick = false
     private var activeAllowedBundles: [String] = []
+    private var activeAllowedBundleSet = Set<String>()
+    private var activeHiddenBundles = Set<String>()
     private var generation: Int = 0
     private var isBlockedByOS = false
     private var hasHarvestedInitialMenuBarBundles = false
@@ -225,7 +249,17 @@ public final class MacOS27VisibilityEngine: MenuBarHidingEngine {
 
         let sortedAllowed = allowed.sorted()
 
-        // 若白名单未变化且限制已经激活，跳过重复激活
+        // 若当前已持有有效限制、隐藏目标集合完全未变、且所有当前需要放行的应用均已被现有限制白名单覆盖，
+        // 则跳过无意义的 XPC 断言重建（避免普通应用退出或无关进程变动引发菜单栏微抖动）。
+        if activeHandle != nil,
+           activeHiddenBundles == effectivelyHidden,
+           allowed.isSubset(of: activeAllowedBundleSet) {
+            state = .collapsed
+            drainPendingCompletions(with: .collapsed(storedCount: effectivelyHidden.count))
+            return
+        }
+
+        // 若白名单完全一致且限制已经激活，跳过重复激活
         if activeHandle != nil, activeAllowedBundles == sortedAllowed {
             state = .collapsed
             drainPendingCompletions(with: .collapsed(storedCount: effectivelyHidden.count))
@@ -260,6 +294,8 @@ public final class MacOS27VisibilityEngine: MenuBarHidingEngine {
                 let oldHandle = self.activeHandle
                 self.activeHandle = newHandle
                 self.activeAllowedBundles = sortedAllowed
+                self.activeAllowedBundleSet = allowed
+                self.activeHiddenBundles = effectivelyHidden
                 oldHandle?.invalidate()
                 self.state = .collapsed
                 self.logger.notice("Container hiding synced: hiding \(effectivelyHidden.count) app(s), allowing \(sortedAllowed.count) bundle(s)")
@@ -400,6 +436,8 @@ public final class MacOS27VisibilityEngine: MenuBarHidingEngine {
         activeHandle?.invalidate()
         activeHandle = nil
         activeAllowedBundles = []
+        activeAllowedBundleSet.removeAll()
+        activeHiddenBundles.removeAll()
     }
 
     private func drainPendingCompletions(with outcome: CollapseOutcome) {
@@ -433,17 +471,17 @@ public final class MacOS27VisibilityEngine: MenuBarHidingEngine {
                   bundleID != self.ownBundleIdentifier else {
                 return
             }
+            // 已收纳应用或已在白名单中的应用重复启动时，无需重建限制，避免菜单栏无谓刷新
+            if self.activeHandle != nil {
+                if self.sectionStore.storedBundleIDs.contains(bundleID)
+                    || self.activeAllowedBundleSet.contains(bundleID) {
+                    return
+                }
+            }
             self.scheduleWorkspaceResync()
         }
 
-        let termObs = center.addObserver(
-            forName: NSWorkspace.didTerminateApplicationNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            self?.scheduleWorkspaceResync()
-        }
-
-        workspaceObservers = [launchObs, termObs]
+        // 进程退出不会导致未收纳图标消失，无需为了缩减白名单反复重建可见性断言
+        workspaceObservers = [launchObs]
     }
 }

@@ -191,18 +191,26 @@ public final class AccessibilityInventory: MenuBarInventoryProviding {
                 guard let frame = readFrame(of: child), frame.width > 0, frame.height > 0 else {
                     continue
                 }
-                let ownerPID = resolveOwnerPIDInsideHostWrapper(child, hostPID: agentPID) ?? agentPID
+                let resolvedPID = resolveOwnerPIDInsideHostWrapper(child, hostPID: agentPID)
+                let ownerPID = resolvedPID ?? agentPID
                 if ownerPID == ownPID { continue }
 
                 let isHostSystem = (ownerPID == agentPID)
                 let candidate = appByPID[ownerPID]
-                let bundleID = candidate?.bundleIdentifier
-                    ?? NSRunningApplication(processIdentifier: ownerPID)?.bundleIdentifier
-                    ?? (isHostSystem ? PermissionManager.menuBarHostBundleID : RunningProcessBundleCollector.bundleIdentifier(forPID: ownerPID))
+                let directSysID: String? = isHostSystem ? readIdentifier(of: child) : nil
+                // 仅当真正拥有明确系统标识符时才将未解析出子 PID 的宿主包装项视作系统项，防止把第三方图标误归为系统项
+                let bundleID: String?
+                if isHostSystem {
+                    bundleID = (directSysID != nil) ? PermissionManager.menuBarHostBundleID : nil
+                } else {
+                    bundleID = candidate?.bundleIdentifier
+                        ?? NSRunningApplication(processIdentifier: ownerPID)?.bundleIdentifier
+                        ?? RunningProcessBundleCollector.bundleIdentifier(forPID: ownerPID)
+                }
                 let name = candidate?.name
-                    ?? NSRunningApplication(processIdentifier: ownerPID)?.localizedName
+                    ?? (isHostSystem ? nil : NSRunningApplication(processIdentifier: ownerPID)?.localizedName)
                 let sysID: String? = (bundleID.map { systemOwners.contains($0) } == true)
-                    ? readIdentifier(of: child)
+                    ? (directSysID ?? readIdentifier(of: child))
                     : nil
 
                 snapshots.append(MenuBarItemSnapshot(

@@ -268,7 +268,31 @@ jobs:
           rm -rf "${APPCAST_DIR}" && mkdir -p "${APPCAST_DIR}"
           cp "${ZIP_PATH}" "${APPCAST_DIR}/Psst.zip"
 
-          cat <<EOF > "${APPCAST_DIR}/Psst.md"
+          # 优先从 CHANGELOG.md 提取当前版本更新说明（无匹配时回退至默认概述）
+          RELEASE_CHANGES="$(python3 - "${VERSION}" <<'PY'
+          import re, sys
+          from pathlib import Path
+          ver = sys.argv[1]
+          text = Path("CHANGELOG.md").read_text(encoding="utf-8") if Path("CHANGELOG.md").is_file() else ""
+          pattern = re.compile(rf"^## \[{re.escape(ver)}\][^\n]*\n(.*?)(?=^## \[|\Z)", re.M | re.S)
+          m = pattern.search(text)
+          if m:
+              body = m.group(1).strip()
+              if body:
+                  print(body)
+          PY
+          )"
+
+          if [[ -n "${RELEASE_CHANGES}" ]]; then
+            cat <<EOF > "${APPCAST_DIR}/Psst.md"
+          ## Psst! ${TAG} (Build ${BUILD_NUMBER})
+
+          ${RELEASE_CHANGES}
+
+          - Requirements: macOS ${MIN_MACOS}+ (${ARCHS}). Note: ad-hoc signed, not notarized.
+          EOF
+          else
+            cat <<EOF > "${APPCAST_DIR}/Psst.md"
           ## Psst! ${TAG} (Build ${BUILD_NUMBER})
 
           - Container-style macOS menu bar manager with adaptive frosted tray, drag-to-stow, drag-to-reorder, and native menu interaction.
@@ -276,6 +300,7 @@ jobs:
           - Built-in About window with bundled MIT LICENSE & NOTICE and signed Sparkle 2 in-app updates.
           - Requirements: macOS ${MIN_MACOS}+ (${ARCHS}). Note: ad-hoc signed, not notarized.
           EOF
+          fi
 
           # 用标准输入安全传入私钥生成签名清单（固定版本 URL，避免指向 mutable latest）
           printf '%s\n' "${SPARKLE_EDDSA_PRIVATE_KEY}" | "${GEN_APPCAST}" \
@@ -346,14 +371,16 @@ jobs:
 
           # 准备 GitHub Release 说明文件
           NOTES_FILE="${STAGE_DIR}/RELEASE_NOTES.md"
+          if [[ -n "${RELEASE_CHANGES}" ]]; then
+            HIGHLIGHTS_BLOCK="${RELEASE_CHANGES}"
+          else
+            HIGHLIGHTS_BLOCK=$'### Highlights\n- Container-style macOS menu bar manager: hold `⌘` to drag menu bar icons into Psst!, or use **Quick Stow Apps** with zero permissions.\n- Click Psst! to open an adaptive frosted glass tray right below the menu bar, preserving native menus, popovers, and original app window positions.\n- Clear dual-path authorization guide below System Settings (choose per-app menu bar access or full access).\n- Built-in **About Psst!** window with bundled `LICENSE` & `NOTICE`, plus signed Sparkle 2 in-app updates.'
+          fi
+
           cat <<EOF > "${NOTES_FILE}"
           ## Psst! ${TAG} (Build ${BUILD_NUMBER})
 
-          ### Highlights
-          - Container-style macOS menu bar manager: hold \`⌘\` to drag menu bar icons into Psst!, or use **Quick Stow Apps** with zero permissions.
-          - Click Psst! to open an adaptive frosted glass tray right below the menu bar, preserving native menus, popovers, and original app window positions.
-          - Clear dual-path authorization guide below System Settings (choose per-app menu bar access or full access).
-          - Built-in **About Psst!** window with bundled \`LICENSE\` & \`NOTICE\`, plus signed Sparkle 2 in-app updates.
+          ${HIGHLIGHTS_BLOCK}
 
           ### Compatibility & Signing
           - **Minimum OS**: macOS ${MIN_MACOS}+ (native visibility engine on macOS 27+; dynamic spacer fallback on macOS 13–26)
@@ -368,7 +395,7 @@ jobs:
           - \`appcast.xml\`: \`${APPCAST_SHA256}\`
 
           ### Known Limitations
-          - On macOS 27.3, while menu bar restriction is active, Control Center modules \`FocusModes\`, \`AirDrop\`, and \`NowPlaying\` may be suppressed by the OS assessment policy; Fast User Switching is automatically preserved by Psst!.
+          - On macOS 27.3, while menu bar restriction is active, non-core Control Center modules (\`FocusModes\`, \`AirDrop\`, \`NowPlaying\`, etc.) and top-bar Live Activities are hidden by the OS assessment policy; core system items (Battery, Bluetooth, Clock, Displays, Input, Sound, Wi-Fi, Screen Mirroring, Control Center) stay visible and Fast User Switching is automatically preserved by Psst!.
           EOF
 
           # 创建或补全草稿 Release

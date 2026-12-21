@@ -61,11 +61,37 @@ public struct TrayClickContext: Equatable, Sendable {
     }
 }
 
+/// 路径 B 的安全触发策略（优先零 HID 事件的绘制态无障碍动作，杜绝污染 WindowServer 手势状态机）。
+public enum ForwardClickStrategy: Equatable, Sendable {
+    /// 优先调用已绘制上栏元素的 `AXPress`/`AXShowMenu`，仅无反应时才回退至安全会话级点击。
+    case drawnAXFirst
+    /// 带特殊修饰键或未拿到可操作无障碍元素时，直接走安全会话级点击。
+    case sessionEventOnly
+
+    public static func preferred(
+        mouseButton: CGMouseButton,
+        modifierFlags: NSEvent.ModifierFlags,
+        hasAXElement: Bool,
+        supportsShowMenu: Bool = false
+    ) -> ForwardClickStrategy {
+        let specialMods: NSEvent.ModifierFlags = [.option, .shift, .control, .command]
+        guard hasAXElement, modifierFlags.intersection(specialMods).isEmpty else {
+            return .sessionEventOnly
+        }
+        if mouseButton == .right {
+            // 右键仅在元素明确支持 AXShowMenu 时走绘制态 AX，绝不拿 AXPress 冒充右键点击
+            return supportsShowMenu ? .drawnAXFirst : .sessionEventOnly
+        }
+        return .drawnAXFirst
+    }
+}
+
 /// 独立收纳框内图标的高可靠原生交互转发器：
 /// - 完整尊重所有第三方软件自身的原生窗口与菜单位置，绝不篡改或搬移任何第三方主窗口（如微信等保持在原本位置弹出）；
 /// - 完整授权下，右键优先 160ms 快速尝试隐藏态 `AXShowMenu`——支持该动作的软件图标全程不跳回顶部菜单栏；
-/// - 左键单击、组合键及右键回退：先避让收纳框防遮挡，再通过「MenuBarAgent 实时窗口 + 目标自身 AXExtrasMenuBar」双通道精准定位，转发真实左/右键与修饰键；
-/// - 对忽略合成 CGEvent 的 Electron / Tauri / Chromium 托盘图标，在图标已真实绘制上栏后自动补发安全的 `AXPress`/`AXShowMenu`，确保 100% 稳定触发原软件菜单或界面；
+/// - 左键单击、组合键及右键回退：先避让收纳框防遮挡，再通过「MenuBarAgent 实时窗口 + 目标自身 AXExtrasMenuBar」双通道精准定位；
+/// - 图标已真实绘制上栏后，无修饰键时优先执行安全的绘制态 `AXPress`/`AXShowMenu`（零合成鼠标事件，彻底避免触发 macOS 27 WindowServer 手势卡死）；
+/// - 仅当绘制态 AX 无响应或携带修饰键时，待物理鼠标按键完全释放后使用 `.privateState` 与 `.cgSessionEventTap` 发送完整时序点击；
 /// - 全程五重守卫下拉菜单、二级菜单及弹窗，操作完毕顺手刷新高清图腾并静默收回。
 public final class NativeItemActivator {
     private static let pollInterval: TimeInterval = 0.035
@@ -227,41 +253,78 @@ public final class NativeItemActivator {
             var openedWindow: ObservedWindow?
 
             if let target = located {
-                if target.frame.width > 4, target.frame.minX > 0 {
-                    let center = CGPoint(x: target.frame.midX, y: target.frame.midY)
-                    self.postForwardedClick(at: center, button: mouseButton, modifiers: modifierFlags)
+                let canShowMenu = target.element.map(Self.supportsShowMenu) ?? false
+                let strategy = ForwardClickStrategy.preferred(
+                    mouseButton: mouseButton,
+                    modifierFlags: modifierFlags,
+                    hasAXElement: target.element != nil,
+                    supportsShowMenu: canShowMenu
+                )
+                let hasValidFrame = target.frame.width > 4 && target.frame.minX > 0
 
-                    // 检查合成点击是否引发窗口/菜单弹出或前台切换；若 260ms 无反应（如 Electron/Tauri 托盘），补发绘制态安全 AX 动作
-                    openedWindow = await self.waitForNewWindow(
-                        pids: targetPIDs,
-                        excluding: baselineWinIDs,
-                        timeout: Self.syntheticReactionTimeout
-                    )
-                    let frontChanged = (NSWorkspace.shared.frontmostApplication?.bundleIdentifier == bundleIdentifier)
-                        && (frontBefore != bundleIdentifier)
-
-                    if openedWindow == nil && !frontChanged, let axElement = target.element {
-                        let fallbackAction = (mouseButton == .right && Self.supportsShowMenu(axElement))
-                            ? kAXShowMenuAction
-                            : kAXPressAction
-                        self.logger.notice("Synthetic click had no visible window for \(bundleIdentifier, privacy: .public); retrying drawn AX action \(fallbackAction, privacy: .public)")
-                        _ = await Self.performAXAction(fallbackAction, on: axElement)
+                switch strategy {
+                case .drawnAXFirst:
+                    if let axElement = target.element {
+                        let primaryAction = (mouseButton == .right) ? kAXShowMenuAction : kAXPressAction
+                        _ = await Self.performAXAction(primaryAction, on: axElement)
                         openedWindow = await self.waitForNewWindow(
                             pids: targetPIDs,
                             excluding: baselineWinIDs,
-                            timeout: 0.30
+                            timeout: 0.18
                         )
+                        let frontChanged = (NSWorkspace.shared.frontmostApplication?.bundleIdentifier == bundleIdentifier)
+                            && (frontBefore != bundleIdentifier)
+
+                        // 若绘制态 AX 未引发可见弹窗或前台切换，且存在有效坐标，则回退到隔离的安全会话级点击
+                        if openedWindow == nil && !frontChanged && hasValidFrame {
+                            let center = CGPoint(x: target.frame.midX, y: target.frame.midY)
+                            self.logger.notice("Drawn AX action had no visible reaction for \(bundleIdentifier, privacy: .public); falling back to safe session click")
+                            await self.postForwardedClick(at: center, button: mouseButton, modifiers: modifierFlags)
+                            openedWindow = await self.waitForNewWindow(
+                                pids: targetPIDs,
+                                excluding: baselineWinIDs,
+                                timeout: 0.30
+                            )
+                        }
                     }
-                } else if let axElement = target.element {
-                    let action = (mouseButton == .right && Self.supportsShowMenu(axElement))
-                        ? kAXShowMenuAction
-                        : kAXPressAction
-                    _ = await Self.performAXAction(action, on: axElement)
-                    openedWindow = await self.waitForNewWindow(
-                        pids: targetPIDs,
-                        excluding: baselineWinIDs,
-                        timeout: 0.35
-                    )
+
+                case .sessionEventOnly:
+                    if hasValidFrame {
+                        let center = CGPoint(x: target.frame.midX, y: target.frame.midY)
+                        await self.postForwardedClick(at: center, button: mouseButton, modifiers: modifierFlags)
+                        openedWindow = await self.waitForNewWindow(
+                            pids: targetPIDs,
+                            excluding: baselineWinIDs,
+                            timeout: Self.syntheticReactionTimeout
+                        )
+                        let frontChanged = (NSWorkspace.shared.frontmostApplication?.bundleIdentifier == bundleIdentifier)
+                            && (frontBefore != bundleIdentifier)
+                        if openedWindow == nil && !frontChanged, let axElement = target.element {
+                            let fallbackAction: String? = (mouseButton == .right)
+                                ? (canShowMenu ? kAXShowMenuAction : nil)
+                                : kAXPressAction
+                            if let fallbackAction {
+                                _ = await Self.performAXAction(fallbackAction, on: axElement)
+                                openedWindow = await self.waitForNewWindow(
+                                    pids: targetPIDs,
+                                    excluding: baselineWinIDs,
+                                    timeout: 0.30
+                                )
+                            }
+                        }
+                    } else if let axElement = target.element {
+                        let action: String? = (mouseButton == .right)
+                            ? (canShowMenu ? kAXShowMenuAction : nil)
+                            : kAXPressAction
+                        if let action {
+                            _ = await Self.performAXAction(action, on: axElement)
+                            openedWindow = await self.waitForNewWindow(
+                                pids: targetPIDs,
+                                excluding: baselineWinIDs,
+                                timeout: 0.35
+                            )
+                        }
+                    }
                 }
             } else {
                 usedActivateFallback = true
@@ -577,9 +640,23 @@ public final class NativeItemActivator {
         return CGRect(origin: pos, size: size)
     }
 
-    private func postForwardedClick(at cgPoint: CGPoint, button: CGMouseButton, modifiers: NSEvent.ModifierFlags) {
+    /// 安全会话级鼠标点击转发：
+    /// - 绝不在物理按键尚未释放时发送，防止与真实 HID 按键事件交错打乱 WindowServer 手势状态机；
+    /// - 严格使用 `.privateState` 与 `.cgSessionEventTap`（禁止 `.hidSystemState`、`.cghidEventTap` 与 `CGWarpMouseCursorPosition`）；
+    /// - 保持 `mouseMoved -> 12ms -> mouseDown -> 18ms -> mouseUp -> 12ms -> mouseMoved` 完整时序。
+    @MainActor
+    private func postForwardedClick(at cgPoint: CGPoint, button: CGMouseButton, modifiers: NSEvent.ModifierFlags) async {
+        // 等待用户物理鼠标按键完全释放（最长 300ms）
+        let releaseDeadline = ProcessInfo.processInfo.systemUptime + 0.30
+        while NSEvent.pressedMouseButtons != 0,
+              ProcessInfo.processInfo.systemUptime < releaseDeadline,
+              !Task.isCancelled {
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+        guard !Task.isCancelled else { return }
+
         let originalLocation = CGEvent(source: nil)?.location
-        guard let source = CGEventSource(stateID: .hidSystemState) else { return }
+        guard let source = CGEventSource(stateID: .privateState) else { return }
 
         var cgFlags = CGEventFlags()
         if modifiers.contains(.option) { cgFlags.insert(.maskAlternate) }
@@ -587,22 +664,32 @@ public final class NativeItemActivator {
         if modifiers.contains(.control) { cgFlags.insert(.maskControl) }
         if modifiers.contains(.command) { cgFlags.insert(.maskCommand) }
 
-        let types: [CGEventType] = (button == .right)
-            ? [.rightMouseDown, .rightMouseUp]
-            : [.leftMouseDown, .leftMouseUp]
+        if let moveToTarget = CGEvent(mouseEventSource: source, mouseType: .mouseMoved, mouseCursorPosition: cgPoint, mouseButton: .left) {
+            moveToTarget.post(tap: .cgSessionEventTap)
+            try? await Task.sleep(nanoseconds: 12_000_000)
+        }
 
-        for eventType in types {
-            guard let ev = CGEvent(mouseEventSource: source, mouseType: eventType, mouseCursorPosition: cgPoint, mouseButton: button) else {
-                continue
-            }
-            if !cgFlags.isEmpty {
-                ev.flags = cgFlags
-            }
-            ev.post(tap: .cghidEventTap)
+        let downType: CGEventType = (button == .right) ? .rightMouseDown : .leftMouseDown
+        let upType: CGEventType = (button == .right) ? .rightMouseUp : .leftMouseUp
+
+        if let down = CGEvent(mouseEventSource: source, mouseType: downType, mouseCursorPosition: cgPoint, mouseButton: button) {
+            down.setIntegerValueField(.mouseEventClickState, value: 1)
+            if !cgFlags.isEmpty { down.flags = cgFlags }
+            down.post(tap: .cgSessionEventTap)
+        }
+        try? await Task.sleep(nanoseconds: 18_000_000)
+
+        if let up = CGEvent(mouseEventSource: source, mouseType: upType, mouseCursorPosition: cgPoint, mouseButton: button) {
+            up.setIntegerValueField(.mouseEventClickState, value: 1)
+            if !cgFlags.isEmpty { up.flags = cgFlags }
+            up.post(tap: .cgSessionEventTap)
         }
 
         if let originalLocation {
-            _ = CGWarpMouseCursorPosition(originalLocation)
+            try? await Task.sleep(nanoseconds: 12_000_000)
+            if let moveBack = CGEvent(mouseEventSource: source, mouseType: .mouseMoved, mouseCursorPosition: originalLocation, mouseButton: .left) {
+                moveBack.post(tap: .cgSessionEventTap)
+            }
         }
     }
 

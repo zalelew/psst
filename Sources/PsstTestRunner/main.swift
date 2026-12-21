@@ -771,5 +771,124 @@ runCase("版本与构建号校验：SemVer 严格数字段比较与拒绝降版/
     expect(!ReleaseVersionComparator.isBuildUpgrade(from: "5", to: "abc"), "非数字构建号必须拒绝")
 }
 
+// 20. 系统宿主白名单完整性与增量白名单防抖动（应用退出/重复同步不重建限制，绝不影响外层图标）
+runCase("外层稳定性与系统白名单：覆盖 macOS 27.3 全量系统宿主且应用退出/重复同步不重建限制") {
+    let requiredSystemBundles = [
+        "com.apple.campo",
+        "com.apple.Siri",
+        "com.apple.Spotlight",
+        "com.apple.notificationcenterui",
+        "com.apple.wifi.WiFiAgent",
+        "com.apple.AccessibilityUIServer",
+        "com.apple.weather",
+        "com.apple.MediaRemoteUI",
+        "com.apple.musicrecognition.mac",
+        "com.apple.ScriptMenuApp",
+        "com.apple.menuextra.TimeMachine",
+        "com.apple.menuextra.vpn"
+    ]
+    for bid in requiredSystemBundles {
+        expect(MacOS27VisibilityEngine.alwaysAllowedSystemBundles.contains(bid), "系统白名单应包含 \(bid)")
+    }
+
+    let suite = "com.psst.tests.stableexternal.\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: suite)!
+    defer { defaults.removePersistentDomain(forName: suite) }
+
+    let store = SectionStore(defaults: defaults)
+    store.insertIntoContainer(bundleIdentifier: "app.stored", displayName: "Stored")
+
+    var running: Set<String> = ["app.stored", "app.calendar", "app.wechat", "app.temp"]
+    let vis = FakeVisibilityProvider()
+    let engine = MacOS27VisibilityEngine(
+        sectionStore: store,
+        inventory: FakeInventory(),
+        visibility: vis,
+        ownBundleIdentifier: "com.psst.menubar",
+        displaysProvider: { [singleDisplay] },
+        runningBundlesProvider: { running },
+        arrowFrameProvider: { CGRect(x: 1460, y: 1050, width: 28, height: 30) },
+        observeWorkspace: false
+    )
+
+    engine.syncContainerRestriction(completion: nil)
+    expectEqual(vis.totalActivations, 1, "首次折叠应激活 1 次限制")
+    expect(vis.lastAllowedBundles.contains("app.calendar") && vis.lastAllowedBundles.contains("app.wechat"), "外层未收纳应用必须放行")
+
+    // 无关应用退出（白名单缩减）-> 不得重建断言，避免外层图标抖动
+    running.remove("app.temp")
+    engine.syncContainerRestriction(completion: nil)
+    expectEqual(vis.totalActivations, 1, "无关进程退出不应触发断言重建")
+    expectEqual(vis.totalInvalidations, 0, "无关进程退出不得释放现有限制")
+
+    // 真正有新外层常驻应用启动 -> 增量追加并平滑切换（新激活后释放旧句柄）
+    running.insert("app.newexternal")
+    engine.syncContainerRestriction(completion: nil)
+    expectEqual(vis.totalActivations, 2, "新外层应用启动应增量刷新白名单")
+    expect(vis.lastAllowedBundles.contains("app.newexternal"), "新外层应用应进入白名单保持可见")
+    expectEqual(vis.activeHandleIDs.count, 1, "平滑替换后仅保留 1 个有效句柄")
+}
+
+// 21. SystemClickBridge 静默保护：绝不监听全局左键、绝不撤销限制、绝不造成外层图标展开乱跳
+runCase("外层图标零干扰保护：SystemClickBridge 保持静默，不撤销限制、不注入 HID 事件") {
+    let suite = "com.psst.tests.noclickbridge.\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: suite)!
+    defer { defaults.removePersistentDomain(forName: suite) }
+
+    let store = SectionStore(defaults: defaults)
+    store.insertIntoContainer(bundleIdentifier: "app.hidden", displayName: "Hidden")
+
+    let vis = FakeVisibilityProvider()
+    let inv = FakeInventory()
+    let engine = MacOS27VisibilityEngine(
+        sectionStore: store,
+        inventory: inv,
+        visibility: vis,
+        ownBundleIdentifier: "com.psst.menubar",
+        displaysProvider: { [singleDisplay] },
+        runningBundlesProvider: { ["app.hidden", "app.calendar"] },
+        arrowFrameProvider: { CGRect(x: 1460, y: 1050, width: 28, height: 30) },
+        observeWorkspace: false
+    )
+    engine.syncContainerRestriction(completion: nil)
+
+    let guardObj = InteractionGuard(windowProvider: FakeWindowProvider(), displaysProvider: { [singleDisplay] })
+    let bridge = SystemClickBridge(engine: engine, inventory: inv, interactionGuard: guardObj)
+    bridge.startWatching()
+    expect(!bridge.isWatching, "SystemClickBridge 必须保持静默，不安装全局点击劫持")
+    expect(engine.isRestrictionActive, "启动后可见性限制必须保持激活且不被意外撤销")
+    expectEqual(vis.totalInvalidations, 0, "不得产生任何限制释放")
+    bridge.stopWatching()
+}
+
+// 22. 收纳框点击转发安全策略：无修饰键优先零 HID 绘制态 AX，右键不支持 AXShowMenu 时绝不误发 AXPress
+runCase("安全点击转发策略：左键与支持 AXShowMenu 的右键优先绘制态 AX，其余走安全会话事件") {
+    expectEqual(
+        ForwardClickStrategy.preferred(mouseButton: .left, modifierFlags: [], hasAXElement: true),
+        .drawnAXFirst,
+        "普通左键应优先走绘制态 AX，避免合成鼠标事件"
+    )
+    expectEqual(
+        ForwardClickStrategy.preferred(mouseButton: .right, modifierFlags: [], hasAXElement: true, supportsShowMenu: true),
+        .drawnAXFirst,
+        "支持 AXShowMenu 的普通右键应优先走绘制态 AXShowMenu"
+    )
+    expectEqual(
+        ForwardClickStrategy.preferred(mouseButton: .right, modifierFlags: [], hasAXElement: true, supportsShowMenu: false),
+        .sessionEventOnly,
+        "不支持 AXShowMenu 的右键必须直接走安全会话级右键事件，绝不误发 AXPress"
+    )
+    expectEqual(
+        ForwardClickStrategy.preferred(mouseButton: .left, modifierFlags: [.option], hasAXElement: true),
+        .sessionEventOnly,
+        "按住 Option 点击需保留修饰键语义，走安全会话事件"
+    )
+    expectEqual(
+        ForwardClickStrategy.preferred(mouseButton: .left, modifierFlags: [], hasAXElement: false),
+        .sessionEventOnly,
+        "无可用 AX 元素时应回退到安全会话事件"
+    )
+}
+
 print("==> Summary: \(totalTests) suites, \(failedTests) assertion failure(s)")
 exit(failedTests == 0 ? 0 : 1)

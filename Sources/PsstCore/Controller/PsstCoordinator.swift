@@ -106,17 +106,8 @@ public final class PsstCoordinator: NSObject, StatusBarItemHost {
             self.mac27Engine = m27
             self.engine = m27
             self.fastUserSwitcherCompanion = userCompanion
-            self.systemClickBridge = SystemClickBridge(
-                engine: m27,
-                inventory: inventory,
-                interactionGuard: guardObj,
-                ownStatusFramesProvider: { [weak toggle, weak userCompanion] in
-                    var frames: [CGRect] = []
-                    if let f = toggle?.button?.window?.frame { frames.append(f) }
-                    if let f = userCompanion?.statusItemFrameAppKit { frames.append(f) }
-                    return frames
-                }
-            )
+            // 不再启用 SystemClickBridge：禁止拦截外层菜单栏点击、禁止撤销限制与注入 .cghidEventTap 合成点击
+            self.systemClickBridge = nil
             self.itemActivator = NativeItemActivator(
                 engine: m27,
                 permissionManager: permManager,
@@ -664,6 +655,27 @@ public final class PsstCoordinator: NSObject, StatusBarItemHost {
         switch cmd {
         case "status":
             postDiagnosticResponse(tag: "status")
+        case "list-visible":
+            inventory.snapshot { [weak self] items, appearsHidden in
+                guard self != nil else { return }
+                let summary = items
+                    .sorted { $0.frame.minX < $1.frame.minX }
+                    .map { item in
+                        let bid = item.bundleIdentifier ?? "unknown"
+                        let sid = item.systemIdentifier ?? ""
+                        let x = Int(item.frame.minX.rounded())
+                        let w = Int(item.frame.width.rounded())
+                        return sid.isEmpty ? "\(bid)@\(x)+\(w)" : "\(bid)[\(sid)]@\(x)+\(w)"
+                    }
+                    .joined(separator: ",")
+                let payload = "tag=list-visible;hidden=\(appearsHidden);count=\(items.count);items=\(summary)"
+                DistributedNotificationCenter.default().postNotificationName(
+                    Self.diagnosticResponseNotification,
+                    object: payload,
+                    userInfo: nil,
+                    deliverImmediately: true
+                )
+            }
         case "toggle":
             toggleTray()
             postDiagnosticResponse(tag: "toggle")
