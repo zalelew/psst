@@ -90,12 +90,16 @@ public final class MacOS27VisibilityEngine: MenuBarHidingEngine {
         didSet {
             let oldActive = (oldValue != nil)
             let newActive = (activeHandle != nil)
-            if oldActive != newActive {
+            if oldActive != newActive, !suppressRestrictionCallback {
                 onRestrictionActiveChanged?(newActive)
             }
         }
     }
     private var suspendedForSystemClick = false
+    private var suspendedForClockPulse = false
+    private var suppressRestrictionCallback = false
+    /// 时钟微脉冲前缓存的白名单快照（恢复时直接复用，只发一次 XPC，不重新扫描全机进程）。
+    private var pulseSnapshot: (allowed: [String], allowedSet: Set<String>, hidden: Set<String>)?
     private var activeAllowedBundles: [String] = []
     private var activeAllowedBundleSet = Set<String>()
     private var activeHiddenBundles = Set<String>()
@@ -391,9 +395,16 @@ public final class MacOS27VisibilityEngine: MenuBarHidingEngine {
     }
 
     public func expand() {
+        let hadSuppressedTransition = suppressRestrictionCallback && activeHandle == nil
+        suppressRestrictionCallback = false
+        suspendedForClockPulse = false
         suspendedForSystemClick = false
+        pulseSnapshot = nil
         generation += 1
         releaseHandleOnly()
+        if hadSuppressedTransition {
+            onRestrictionActiveChanged?(false)
+        }
         state = .expanded
     }
 
@@ -408,10 +419,17 @@ public final class MacOS27VisibilityEngine: MenuBarHidingEngine {
     }
 
     public func releaseAll() {
+        let hadSuppressedTransition = suppressRestrictionCallback && activeHandle == nil
+        suppressRestrictionCallback = false
+        suspendedForClockPulse = false
         suspendedForSystemClick = false
+        pulseSnapshot = nil
         temporarilyRevealedCounts.removeAll()
         generation += 1
         releaseHandleOnly()
+        if hadSuppressedTransition {
+            onRestrictionActiveChanged?(false)
+        }
         state = .expanded
     }
 
@@ -428,6 +446,71 @@ public final class MacOS27VisibilityEngine: MenuBarHidingEngine {
         guard suspendedForSystemClick else { return }
         suspendedForSystemClick = false
         syncContainerRestriction(completion: nil)
+    }
+
+    public func suspendRestrictionForClockPulse() -> Bool {
+        guard activeHandle != nil, !suspendedForSystemClick, !suspendedForClockPulse else { return false }
+        pulseSnapshot = (activeAllowedBundles, activeAllowedBundleSet, activeHiddenBundles)
+        suspendedForSystemClick = true
+        suspendedForClockPulse = true
+        suppressRestrictionCallback = true
+        releaseHandleOnly()
+        return true
+    }
+
+    public func resumeAfterClockPulse() {
+        guard suspendedForClockPulse else { return }
+        suspendedForClockPulse = false
+        suspendedForSystemClick = false
+        let snapshot = pulseSnapshot
+        pulseSnapshot = nil
+
+        // 快速路径：隐藏目标未变时直接用缓存白名单重新激活，把图标可见空窗压到最短
+        let effectivelyHidden = sectionStore.storedBundleIDs.subtracting(temporarilyRevealedCounts.keys)
+        if let snapshot, !snapshot.allowed.isEmpty, snapshot.hidden == effectivelyHidden,
+           !isBlockedByOS, visibility.isAvailable {
+            generation += 1
+            let targetGen = generation
+            visibility.activate(
+                allowedSystemItems: Self.allowedSystemItemIDs,
+                allowedBundleIdentifiers: snapshot.allowed
+            ) { [weak self] result in
+                guard let self else {
+                    if case .success(let h) = result { h.invalidate() }
+                    return
+                }
+                guard targetGen == self.generation else {
+                    // 期间已有展开/释放/重新同步接管，丢弃过期句柄即可
+                    if case .success(let h) = result { h.invalidate() }
+                    return
+                }
+                guard case .success(let handle) = result else {
+                    // 快速恢复失败：回退完整同步（含系统拒绝等状态处理）
+                    self.finishClockPulseResumeWithFullSync()
+                    return
+                }
+                self.activeHandle = handle
+                self.activeAllowedBundles = snapshot.allowed
+                self.activeAllowedBundleSet = snapshot.allowedSet
+                self.activeHiddenBundles = snapshot.hidden
+                self.suppressRestrictionCallback = false
+                self.state = .collapsed
+            }
+            return
+        }
+        finishClockPulseResumeWithFullSync()
+    }
+
+    private func finishClockPulseResumeWithFullSync() {
+        syncContainerRestriction { [weak self] _ in
+            guard let self else { return }
+            let wasSuppressed = self.suppressRestrictionCallback
+            self.suppressRestrictionCallback = false
+            // 若恢复后限制未能重新激活（如容器已清空或系统拒绝），补发一次 false 保证伴随图标同步关闭
+            if wasSuppressed, self.activeHandle == nil {
+                self.onRestrictionActiveChanged?(false)
+            }
+        }
     }
 
     // MARK: - 内部实现

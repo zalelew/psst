@@ -31,6 +31,20 @@ public struct SystemMenuItemHit: Equatable, Sendable {
     }
 }
 
+/// 菜单栏时钟控件的实时定位结果（仅用于时钟单点通知中心触发，绝不扩展至其他系统或第三方图标）。
+public struct ClockMenuBarTarget: @unchecked Sendable {
+    public let element: AXUIElement?
+    /// Accessibility / CoreGraphics 坐标系（左上角原点）。
+    public let frame: CGRect
+    public let identifier: String
+
+    public init(element: AXUIElement?, frame: CGRect, identifier: String) {
+        self.element = element
+        self.frame = frame
+        self.identifier = identifier
+    }
+}
+
 /// 通过 macOS 公开 Accessibility API 读取菜单栏状态项的实现：
 /// - 优先采用最小权限通道：仅读取单个宿主进程 `com.apple.MenuBarAgent` 的窗口树，一次读取即可获取所有可见图标的归属 PID 与实时坐标，无需访问全机 100+ 个进程；
 /// - 在受限访问模式下若无法读取宿主，则仅定向扫描已获授权的目标应用，不骚扰未授权应用；
@@ -245,6 +259,123 @@ public final class AccessibilityInventory: MenuBarInventoryProviding {
             current = next
         }
         return hostPID
+    }
+
+    /// 定位指定显示器上的系统时钟控件（macOS 27.3 下时钟由 `MenuBarAgent` 托管在菜单栏最末端，绝不匹配控制中心、蓝牙或第三方图标）。
+    public static func locateClockItem(
+        in display: DisplayGeometry,
+        isLTR: Bool = true
+    ) -> ClockMenuBarTarget? {
+        let controlCenterPIDs = Set(
+            NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.controlcenter")
+                .filter { !$0.isTerminated }
+                .map(\.processIdentifier)
+        )
+
+        // 1. 主路径（macOS 27+）：直接读取 MenuBarAgent 窗口，取紧贴屏幕末端 36pt 内的系统归属最末项（时钟固定在最末端）
+        if let agentApp = NSRunningApplication.runningApplications(withBundleIdentifier: PermissionManager.menuBarHostBundleID)
+            .first(where: { !$0.isTerminated }) {
+            let agentPID = agentApp.processIdentifier
+            let axAgent = AXUIElementCreateApplication(agentPID)
+            AXUIElementSetMessagingTimeout(axAgent, 0.15)
+            var windowsRef: CFTypeRef?
+            if AXUIElementCopyAttributeValue(axAgent, kAXWindowsAttribute as CFString, &windowsRef) == .success,
+               let windows = windowsRef as? [AXUIElement] {
+                var best: ClockMenuBarTarget?
+                for window in windows {
+                    var childrenRef: CFTypeRef?
+                    guard AXUIElementCopyAttributeValue(window, kAXChildrenAttribute as CFString, &childrenRef) == .success,
+                          let children = childrenRef as? [AXUIElement] else { continue }
+                    for child in children {
+                        guard let frame = readFrame(of: child), frame.width > 4, frame.height > 4 else { continue }
+                        guard display.cgFrame.contains(CGPoint(x: frame.midX, y: frame.midY)) else { continue }
+
+                        // 时钟恒为系统宿主（MenuBarAgent 或 ControlCenter）拥有，绝非第三方应用
+                        let ownerPID = resolveOwnerPIDInsideHostWrapper(child, hostPID: agentPID) ?? agentPID
+                        guard ownerPID == agentPID || controlCenterPIDs.contains(ownerPID) else { continue }
+
+                        let atTrailingEdge = isLTR
+                            ? (frame.maxX >= display.cgFrame.maxX - 36)
+                            : (frame.minX <= display.cgFrame.minX + 36)
+                        guard atTrailingEdge else { continue }
+
+                        let isMoreTrailing: Bool
+                        if let current = best {
+                            isMoreTrailing = isLTR ? (frame.maxX > current.frame.maxX) : (frame.minX < current.frame.minX)
+                        } else {
+                            isMoreTrailing = true
+                        }
+                        if isMoreTrailing {
+                            let id = readIdentifier(of: child) ?? "menubaragent-clock"
+                            best = ClockMenuBarTarget(element: child, frame: frame, identifier: id)
+                        }
+                    }
+                }
+                if let best {
+                    return best
+                }
+            }
+        }
+
+        // 2. 兼容回退：传统 ControlCenter AXExtrasMenuBar 路径
+        for pid in controlCenterPIDs {
+            let axApp = AXUIElementCreateApplication(pid)
+            AXUIElementSetMessagingTimeout(axApp, 0.15)
+            var barRef: CFTypeRef?
+            guard AXUIElementCopyAttributeValue(axApp, "AXExtrasMenuBar" as CFString, &barRef) == .success,
+                  let bar = barRef else { continue }
+            var childrenRef: CFTypeRef?
+            guard AXUIElementCopyAttributeValue(bar as! AXUIElement, kAXChildrenAttribute as CFString, &childrenRef) == .success,
+                  let children = childrenRef as? [AXUIElement] else { continue }
+            for child in children {
+                guard let frame = readFrame(of: child), frame.width > 4, frame.height > 4 else { continue }
+                guard display.cgFrame.contains(CGPoint(x: frame.midX, y: frame.midY)) else { continue }
+                let id = readIdentifier(of: child) ?? ""
+                if id.lowercased().contains("clock") {
+                    return ClockMenuBarTarget(element: child, frame: frame, identifier: id)
+                }
+            }
+        }
+        return nil
+    }
+
+    /// 在暂停隐藏限制之前预解析时钟的可点击 AX 元素（将坐标查询耗时移出限制空窗）。
+    public static func resolveClockPressElement(at cgPoint: CGPoint, fallbackElement: AXUIElement?) -> AXUIElement? {
+        let systemWide = AXUIElementCreateSystemWide()
+        AXUIElementSetMessagingTimeout(systemWide, 0.15)
+        var hitElement: AXUIElement?
+        if AXUIElementCopyElementAtPosition(systemWide, Float(cgPoint.x), Float(cgPoint.y), &hitElement) == .success,
+           let hit = hitElement {
+            return hit
+        }
+        return fallbackElement
+    }
+
+    /// 对时钟执行零 HID 的 `AXPress`（若已预解析元素则直接触发，零额外查找开销）。
+    public static func pressClockElement(at cgPoint: CGPoint, fallbackElement: AXUIElement?) -> Bool {
+        if let resolved = resolveClockPressElement(at: cgPoint, fallbackElement: fallbackElement) {
+            return pressAXElement(resolved)
+        }
+        return false
+    }
+
+    /// 对指定的 AX 元素执行零 HID 的 `AXPress` 动作（必要时向下最多 3 层查找可按子元素）。
+    public static func pressAXElement(_ element: AXUIElement, maxDepth: Int = 3) -> Bool {
+        AXUIElementSetMessagingTimeout(element, 0.15)
+        if AXUIElementPerformAction(element, kAXPressAction as CFString) == .success {
+            return true
+        }
+        guard maxDepth > 0 else { return false }
+        var subRef: CFTypeRef?
+        if AXUIElementCopyAttributeValue(element, kAXChildrenAttribute as CFString, &subRef) == .success,
+           let children = subRef as? [AXUIElement] {
+            for child in children {
+                if pressAXElement(child, maxDepth: maxDepth - 1) {
+                    return true
+                }
+            }
+        }
+        return false
     }
 
     /// 检查指定系统项当前是否可通过 AXPress 直接触发（如控制中心）。

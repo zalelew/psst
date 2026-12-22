@@ -106,8 +106,22 @@ public final class PsstCoordinator: NSObject, StatusBarItemHost {
             self.mac27Engine = m27
             self.engine = m27
             self.fastUserSwitcherCompanion = userCompanion
-            // 不再启用 SystemClickBridge：禁止拦截外层菜单栏点击、禁止撤销限制与注入 .cghidEventTap 合成点击
-            self.systemClickBridge = nil
+            // 仅针对系统时钟启用零 HID 微脉冲桥接（严禁波及控制中心、蓝牙、第三方日历或其他外层图标）
+            self.systemClickBridge = SystemClickBridge(
+                engine: m27,
+                inventory: inventory,
+                interactionGuard: guardObj,
+                ownStatusFramesProvider: { [weak toggle, weak userCompanion] in
+                    var frames: [CGRect] = []
+                    if let f = toggle?.button?.window?.frame, f.width > 0, f.height > 0 {
+                        frames.append(f)
+                    }
+                    if let f = userCompanion?.statusItemFrameAppKit, f.width > 0, f.height > 0 {
+                        frames.append(f)
+                    }
+                    return frames
+                }
+            )
             self.itemActivator = NativeItemActivator(
                 engine: m27,
                 permissionManager: permManager,
@@ -404,9 +418,19 @@ public final class PsstCoordinator: NSObject, StatusBarItemHost {
             self?.closeTray(reason: "auto-collapse")
         }
 
-        // 0. macOS 27 原生可见性限制状态与快速用户切换伴随图标严格联动（杜绝消失与重复）
+        // 0. macOS 27 原生可见性限制状态与快速用户切换伴随图标、时钟微脉冲桥接严格联动
         mac27Engine?.onRestrictionActiveChanged = { [weak self] active in
             self?.fastUserSwitcherCompanion?.update(restrictionActive: active)
+            if active {
+                self?.systemClickBridge?.startWatching()
+            } else {
+                self?.systemClickBridge?.stopWatching()
+            }
+        }
+        systemClickBridge?.onBeforeClockPulse = { [weak self] in
+            if self?.trayPanel.isTrayVisible == true {
+                self?.closeTray(reason: "clock-pulse", animated: false)
+            }
         }
         fastUserSwitcherCompanion?.onMenuVisibilityChanged = { [weak self] open in
             if open {
@@ -655,6 +679,35 @@ public final class PsstCoordinator: NSObject, StatusBarItemHost {
         switch cmd {
         case "status":
             postDiagnosticResponse(tag: "status")
+        case "clock-info":
+            let displays = DisplayGeometry.currentDisplays()
+            let isLTR = NSApp?.userInterfaceLayoutDirection != .rightToLeft
+            let clockSummary: String
+            if let display = displays.first, let target = AccessibilityInventory.locateClockItem(in: display, isLTR: isLTR) {
+                clockSummary = "\(target.identifier)@\(Int(target.frame.minX)),\(Int(target.frame.minY))+\(Int(target.frame.width))x\(Int(target.frame.height))"
+            } else {
+                clockSummary = "none"
+            }
+            let payload = "tag=clock-info;watching=\(systemClickBridge?.isWatching ?? false);clock=\(clockSummary);ncVisible=\(SystemClickBridge.isNotificationCenterPanelVisible())"
+            DistributedNotificationCenter.default().postNotificationName(
+                Self.diagnosticResponseNotification,
+                object: payload,
+                userInfo: nil,
+                deliverImmediately: true
+            )
+        case "test-clock":
+            if let bridge = systemClickBridge {
+                bridge.triggerClockPulseForDiagnostics { detail in
+                    DistributedNotificationCenter.default().postNotificationName(
+                        Self.diagnosticResponseNotification,
+                        object: "tag=test-clock;\(detail)",
+                        userInfo: nil,
+                        deliverImmediately: true
+                    )
+                }
+            } else {
+                postDiagnosticResponse(tag: "test-clock-unavailable")
+            }
         case "list-visible":
             inventory.snapshot { [weak self] items, appearsHidden in
                 guard self != nil else { return }
@@ -812,8 +865,9 @@ public final class PsstCoordinator: NSObject, StatusBarItemHost {
         }
         let expandedGlyph = containerButtonView.isShowingExpandedGlyph
         let userSwitcherActive = fastUserSwitcherCompanion?.isCompanionVisible ?? false
+        let clockBridgeWatching = systemClickBridge?.isWatching ?? false
         let aboutMeta = AboutAppMetadata.resolve()
-        let payload = "tag=\(tag);version=\(aboutMeta.shortVersion);build=\(aboutMeta.buildNumber);updater=\(updateManager.isConfigured);autoUpdate=\(updateManager.automaticallyChecksForUpdates);aboutVisible=\(aboutWindowController.isVisible);tier=\(tier);state=\(engine.state);restricted=\(engine.isRestrictionActive);userSwitcher=\(userSwitcherActive);stored=\(engine.storedAppCount);trayVisible=\(trayPanel.isTrayVisible);trayFrame=\(trayX),\(trayY),\(trayW);anchorW=\(anchorW);iconScale=\(scale);expandedGlyph=\(expandedGlyph);absorbs=\(absorbs);order=\(order);lastAct=\(lastAct)"
+        let payload = "tag=\(tag);version=\(aboutMeta.shortVersion);build=\(aboutMeta.buildNumber);updater=\(updateManager.isConfigured);autoUpdate=\(updateManager.automaticallyChecksForUpdates);aboutVisible=\(aboutWindowController.isVisible);tier=\(tier);state=\(engine.state);restricted=\(engine.isRestrictionActive);userSwitcher=\(userSwitcherActive);clockBridge=\(clockBridgeWatching);stored=\(engine.storedAppCount);trayVisible=\(trayPanel.isTrayVisible);trayFrame=\(trayX),\(trayY),\(trayW);anchorW=\(anchorW);iconScale=\(scale);expandedGlyph=\(expandedGlyph);absorbs=\(absorbs);order=\(order);lastAct=\(lastAct)"
         DistributedNotificationCenter.default().postNotificationName(
             Self.diagnosticResponseNotification,
             object: payload,

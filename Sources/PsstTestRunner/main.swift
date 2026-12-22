@@ -829,8 +829,8 @@ runCase("外层稳定性与系统白名单：覆盖 macOS 27.3 全量系统宿�
     expectEqual(vis.activeHandleIDs.count, 1, "平滑替换后仅保留 1 个有效句柄")
 }
 
-// 21. SystemClickBridge 静默保护：绝不监听全局左键、绝不撤销限制、绝不造成外层图标展开乱跳
-runCase("外层图标零干扰保护：SystemClickBridge 保持静默，不撤销限制、不注入 HID 事件") {
+// 21. 非时钟点击与拖拽零干扰保护：蓝牙、控制中心、第三方日历、窗口拖动及修饰键绝不触发微脉冲或撤销限制
+runCase("外层图标零干扰保护：蓝牙/控制中心/第三方日历/窗口拖动绝不撤销限制") {
     let suite = "com.psst.tests.noclickbridge.\(UUID().uuidString)"
     let defaults = UserDefaults(suiteName: suite)!
     defer { defaults.removePersistentDomain(forName: suite) }
@@ -852,13 +852,61 @@ runCase("外层图标零干扰保护：SystemClickBridge 保持静默，不撤�
     )
     engine.syncContainerRestriction(completion: nil)
 
+    let clockFrame = CGRect(x: 1864, y: 0, width: 37, height: 30)
+    var axPressCount = 0
+    var sessionClickCount = 0
     let guardObj = InteractionGuard(windowProvider: FakeWindowProvider(), displaysProvider: { [singleDisplay] })
-    let bridge = SystemClickBridge(engine: engine, inventory: inv, interactionGuard: guardObj)
-    bridge.startWatching()
-    expect(!bridge.isWatching, "SystemClickBridge 必须保持静默，不安装全局点击劫持")
-    expect(engine.isRestrictionActive, "启动后可见性限制必须保持激活且不被意外撤销")
-    expectEqual(vis.totalInvalidations, 0, "不得产生任何限制释放")
-    bridge.stopWatching()
+    let bridge = SystemClickBridge(
+        engine: engine,
+        inventory: inv,
+        interactionGuard: guardObj,
+        displaysProvider: { [singleDisplay] },
+        ownStatusFramesProvider: { [CGRect(x: 1460, y: 1050, width: 28, height: 30)] },
+        clockTargetProvider: { _ in
+            ClockMenuBarTarget(element: nil, frame: clockFrame, identifier: "com.apple.menuextra.clock")
+        },
+        clockPressProvider: { _ in
+            axPressCount += 1
+            return true
+        },
+        notificationCenterVisibleProvider: { false },
+        sessionClickProvider: { _, _ in
+            sessionClickCount += 1
+        }
+    )
+
+    // 1. 第三方日历 (1750, 15)
+    bridge.handleMouseDown(cgPoint: CGPoint(x: 1750, y: 15), timestamp: 10.0)
+    expect(!bridge.handleMouseUp(cgPoint: CGPoint(x: 1750, y: 15), timestamp: 10.08), "点击第三方日历不得触发时钟微脉冲")
+
+    // 2. 控制中心 (1835, 15)
+    bridge.handleMouseDown(cgPoint: CGPoint(x: 1835, y: 15), timestamp: 11.0)
+    expect(!bridge.handleMouseUp(cgPoint: CGPoint(x: 1835, y: 15), timestamp: 11.08), "点击控制中心不得触发时钟微脉冲")
+
+    // 3. 蓝牙图标 (1670, 15)
+    bridge.handleMouseDown(cgPoint: CGPoint(x: 1670, y: 15), timestamp: 12.0)
+    expect(!bridge.handleMouseUp(cgPoint: CGPoint(x: 1670, y: 15), timestamp: 12.08), "点击蓝牙不得触发时钟微脉冲")
+
+    // 4. 前台窗口拖动（微信/Notion 等）
+    bridge.handleMouseDown(cgPoint: CGPoint(x: 500, y: 300), timestamp: 13.0)
+    expect(!bridge.handleMouseUp(cgPoint: CGPoint(x: 820, y: 310), timestamp: 13.25), "前台窗口拖动不得触发微脉冲")
+
+    // 5. 从菜单栏左侧拖到时钟上释放（跨区拖拽）
+    bridge.handleMouseDown(cgPoint: CGPoint(x: 1750, y: 15), timestamp: 14.0)
+    expect(!bridge.handleMouseUp(cgPoint: CGPoint(x: 1880, y: 15), timestamp: 14.2), "拖入时钟区域释放不得触发微脉冲")
+
+    // 6. Command+点击时钟（系统重排手势）
+    bridge.handleMouseDown(cgPoint: CGPoint(x: 1880, y: 15), timestamp: 15.0)
+    expect(!bridge.handleMouseUp(cgPoint: CGPoint(x: 1880, y: 15), modifierFlags: [.command], timestamp: 15.08), "按住 Command 点击时钟不得触发微脉冲")
+
+    // 7. 长按超过 1.2 秒释放
+    bridge.handleMouseDown(cgPoint: CGPoint(x: 1880, y: 15), timestamp: 16.0)
+    expect(!bridge.handleMouseUp(cgPoint: CGPoint(x: 1880, y: 15), timestamp: 17.5), "长按释放不得触发微脉冲")
+
+    expect(engine.isRestrictionActive, "上述全部非时钟操作后可见性限制必须保持持续激活")
+    expectEqual(vis.totalInvalidations, 0, "不得产生任何限制释放或图标展开跳动")
+    expectEqual(axPressCount, 0, "不得误发 AXPress")
+    expectEqual(sessionClickCount, 0, "不得误发会话级点击")
 }
 
 // 22. 收纳框点击转发安全策略：无修饰键优先零 HID 绘制态 AX，右键不支持 AXShowMenu 时绝不误发 AXPress
@@ -888,6 +936,147 @@ runCase("安全点击转发策略：左键与支持 AXShowMenu 的右键优先�
         .sessionEventOnly,
         "无可用 AX 元素时应回退到安全会话事件"
     )
+}
+
+// 23. 时钟单帧级微脉冲桥接：缓存快照零扫进程快速恢复、已开态 mouseDown 零暂停原生关闭、零伴随闪烁
+runCase("时钟微脉冲桥接：零扫进程快速恢复、已开态零暂停原生关闭与零伴随闪烁") {
+    let suite = "com.psst.tests.clockpulse.\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: suite)!
+    defer { defaults.removePersistentDomain(forName: suite) }
+
+    let store = SectionStore(defaults: defaults)
+    store.insertIntoContainer(bundleIdentifier: "app.hidden", displayName: "Hidden")
+
+    let vis = FakeVisibilityProvider()
+    let inv = FakeInventory()
+    var runningScanCount = 0
+    let engine = MacOS27VisibilityEngine(
+        sectionStore: store,
+        inventory: inv,
+        visibility: vis,
+        ownBundleIdentifier: "com.psst.menubar",
+        displaysProvider: { [singleDisplay] },
+        runningBundlesProvider: {
+            runningScanCount += 1
+            return ["app.hidden", "app.calendar"]
+        },
+        arrowFrameProvider: { CGRect(x: 1460, y: 1050, width: 28, height: 30) },
+        observeWorkspace: false
+    )
+
+    var transitions: [Bool] = []
+    engine.onRestrictionActiveChanged = { transitions.append($0) }
+    engine.syncContainerRestriction(completion: nil)
+    expectEqual(transitions, [true], "初始折叠应激活一次伴随状态")
+    let scanCountAfterInit = runningScanCount
+
+    let clockFrame = CGRect(x: 1864, y: 0, width: 37, height: 30)
+    expect(
+        ClockClickHitPolicy.isValidClockTap(
+            downCGPoint: CGPoint(x: 1919, y: 0),
+            upCGPoint: CGPoint(x: 1920, y: 1),
+            clockFrame: clockFrame,
+            display: singleDisplay,
+            modifierFlags: []
+        ),
+        "紧贴屏幕右上角留白的点击应被识别为有效时钟单击"
+    )
+
+    let fastTiming = ClockPulseTiming(
+        fastPrePressDelayNs: 2_000_000,
+        postResumeVerifyBudgetNs: 20_000_000,
+        verifyPollIntervalNs: 2_000_000,
+        retryPrePressDelayNs: 4_000_000,
+        optionPreClickDelayNs: 2_000_000
+    )
+
+    var ncOpen = false
+    var axPressCount = 0
+    var sessionClickCount = 0
+    var beforePulseCount = 0
+    let guardObj = InteractionGuard(windowProvider: FakeWindowProvider(), displaysProvider: { [singleDisplay] })
+    let bridge = SystemClickBridge(
+        engine: engine,
+        inventory: inv,
+        interactionGuard: guardObj,
+        displaysProvider: { [singleDisplay] },
+        clockTargetProvider: { _ in
+            ClockMenuBarTarget(element: nil, frame: clockFrame, identifier: "com.apple.menuextra.clock")
+        },
+        clockPressProvider: { _ in
+            axPressCount += 1
+            ncOpen.toggle()
+            return true
+        },
+        notificationCenterVisibleProvider: { ncOpen },
+        sessionClickProvider: { _, _ in
+            sessionClickCount += 1
+        },
+        onBeforeClockPulse: {
+            beforePulseCount += 1
+        },
+        timing: fastTiming
+    )
+
+    func waitForPulse(_ trigger: (@escaping (ClockPulseReport) -> Void) -> Bool) -> ClockPulseReport? {
+        var result: ClockPulseReport?
+        let accepted = trigger { report in
+            result = report
+        }
+        if !accepted { return nil }
+        let deadline = Date().addingTimeInterval(1.0)
+        while result == nil && Date() < deadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.005))
+        }
+        return result
+    }
+
+    // 场景 A：通知中心关闭 -> 单击时钟 -> 极速 AXPress + 缓存快照快速恢复（不重扫全机进程），伴随图标零闪烁
+    bridge.handleMouseDown(cgPoint: CGPoint(x: 1880, y: 14), timestamp: 20.0)
+    let reportA = waitForPulse { done in
+        bridge.handleMouseUp(cgPoint: CGPoint(x: 1882, y: 15), timestamp: 20.06, completion: done)
+    }
+    expectEqual(reportA?.outcome, "toggled-ax", "普通单击应通过零 HID AXPress 打开通知中心")
+    expectEqual(reportA?.wasOpenBefore, false)
+    expectEqual(reportA?.isOpenAfter, true)
+    expectEqual(reportA?.usedAXPress, true)
+    expectEqual(reportA?.usedSessionFallback, false, "AXPress 成功时绝不发会话点击")
+    expectEqual(reportA?.didSuspendRestriction, true)
+    expectEqual(beforePulseCount, 1, "脉冲前应先回调收起 Psst! 收纳框")
+    expect(engine.isRestrictionActive, "微脉冲结束后隐藏限制必须立即恢复")
+    expectEqual(runningScanCount, scanCountAfterInit, "快速恢复必须直接复用缓存白名单，不得重扫全机进程")
+    expectEqual(transitions, [true], "微脉冲期间绝不得触发 false/true 导致快速用户切换伴随图标闪烁")
+    expectEqual(sessionClickCount, 0)
+
+    let invalidationsAfterA = vis.totalInvalidations
+    let axCountAfterA = axPressCount
+
+    // 场景 B：通知中心已展开 -> mouseDown 瞬间系统开始原生关闭 -> mouseUp 时即便已关闭也不触发脉冲、不误重开
+    ncOpen = true
+    bridge.handleMouseDown(cgPoint: CGPoint(x: 1880, y: 14), timestamp: 21.0)
+    ncOpen = false // 模拟系统在 mouseDown 和 mouseUp 之间原生关闭了通知中心
+    let reportB = waitForPulse { done in
+        bridge.handleMouseUp(cgPoint: CGPoint(x: 1880, y: 14), timestamp: 21.06, completion: done)
+    }
+    expectEqual(reportB?.outcome, "native-dismissed", "按下时通知中心已展开应直接走原生收起，绝不误重开")
+    expectEqual(reportB?.didSuspendRestriction, false, "原生收起时不得暂停隐藏限制")
+    expectEqual(reportB?.restrictionOffMs, 0, "原生收起限制空窗必须为 0ms")
+    expectEqual(vis.totalInvalidations, invalidationsAfterA, "原生收起时隐藏限制零撤销")
+    expectEqual(axPressCount, axCountAfterA, "原生收起时不得再发 AXPress")
+
+    // 场景 C：按住 Option 单击时钟（切换专注模式）-> 走安全会话级点击兜底并快速恢复限制
+    ncOpen = false
+    bridge.handleMouseDown(cgPoint: CGPoint(x: 1880, y: 14), timestamp: 22.0)
+    let reportC = waitForPulse { done in
+        bridge.handleMouseUp(cgPoint: CGPoint(x: 1880, y: 14), modifierFlags: [.option], timestamp: 22.05, completion: done)
+    }
+    expectEqual(reportC?.outcome, "option-click", "Option+点击时钟应走安全会话点击保留专注模式语义")
+    expectEqual(reportC?.usedAXPress, false)
+    expectEqual(reportC?.usedSessionFallback, true)
+    expectEqual(sessionClickCount, 1)
+    expect(engine.isRestrictionActive, "Option+点击微脉冲结束后隐藏限制必须立即恢复")
+    expectEqual(runningScanCount, scanCountAfterInit, "Option+点击快速恢复同样不得重扫全机进程")
+    expectEqual(transitions, [true], "Option+点击微脉冲期间快速用户切换伴随图标仍保持零闪烁")
 }
 
 print("==> Summary: \(totalTests) suites, \(failedTests) assertion failure(s)")

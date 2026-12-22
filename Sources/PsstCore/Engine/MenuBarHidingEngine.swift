@@ -21,10 +21,25 @@ public protocol MenuBarHidingEngine: AnyObject {
     func handleScreenOrSpaceChange()
     func releaseAll()
 
-    /// 折叠态下为点击系统菜单栏项（如时钟、Wi-Fi）短暂抬起限制；返回是否成功进入抬起状态。
+    /// 折叠态下为点击系统菜单栏项短暂抬起限制；返回是否成功进入抬起状态。
     func suspendRestrictionTemporarily() -> Bool
     /// 恢复被短暂抬起的折叠态限制。
     func resumeSuspendedRestriction()
+
+    /// 折叠态下仅为点击时钟微脉冲短暂抬起限制（静默保活快速用户切换伴随图标，零闪烁）。
+    func suspendRestrictionForClockPulse() -> Bool
+    /// 结束时钟微脉冲并立即恢复折叠态限制。
+    func resumeAfterClockPulse()
+}
+
+public extension MenuBarHidingEngine {
+    func suspendRestrictionForClockPulse() -> Bool {
+        suspendRestrictionTemporarily()
+    }
+
+    func resumeAfterClockPulse() {
+        resumeSuspendedRestriction()
+    }
 }
 
 /// 根据当前 macOS 版本自动选择最合适的隐藏引擎。
